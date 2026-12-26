@@ -6,9 +6,22 @@
 
 [Install](#install-in-one-command) · [Connect accounts](#connect-your-accounts) · [Try a project](#your-first-project) · [Switch profiles](#switch-without-starting-over) · [Privacy](#where-your-data-goes) · [Troubleshooting](#troubleshooting)
 
-[![Illustrated walkthrough of installation, sign-in, usage, and a shared project](docs/overview.gif)](https://github.com/wakeawakee/Connector/raw/refs/heads/main/docs/overview.mp4)
+## See Connector in 30 seconds
 
-**[Watch or download the 42-second walkthrough](https://github.com/wakeawakee/Connector/raw/refs/heads/main/docs/overview.mp4)** · Silent, captioned illustration using sample accounts and example responses.
+[![Connector walkthrough showing how Auto hands off a checkout fix from Codex to Claude in one project](docs/overview.gif)](https://myconnector.pages.dev/overview.mp4)
+
+**[Play the captioned video](https://myconnector.pages.dev/overview.mp4)** · [Open an issue](https://github.com/wakeawakee/Connector/issues/new) · [MIT license](LICENSE)
+
+Watch Codex add a checkout guard and Claude pick up the test when the first account hits its limit. This silent illustration uses sample data.
+
+| Time | What to try |
+| --- | --- |
+| 0–8s | Run the installation command and open the local address printed in your terminal. |
+| 8–17s | Add profiles under **Usage** and compare remaining quota and reset times. |
+| 17–26s | Select a trusted project, choose **Auto**, and ask for a fix with a test. |
+| 26–30s | Inspect the changes and run the project’s tests. |
+
+**Where your accounts live.** Personal runs at [127.0.0.1:4327](http://127.0.0.1:4327) on the computer where you install it. Reopening it under the same OS user keeps Personal profiles and chats. Separate computers, OS users and owner installations have separate data. Sign in on each new installation. The hosted pairing page requires a compatible owner server and a fresh pairing key. Personal keeps remote access disabled.
 
 ## Why use Connector?
 
@@ -166,3 +179,11 @@ Connector keeps the full saved chat locally and sends a bounded excerpt to each 
 Reporting starts off. Under **Usage → Share optional usage counts**, you can opt in or turn it off at any time. The install command itself sends no analytics. The dashboard reports once per local data directory on opt-in and once per UTC day when opened while enabled. Reports include the event type and OS family. Deleting local preferences can cause repeat counts.
 
 The [hosted page](https://myconnector.pages.dev) has a separate browser checkbox for page loads and successful pairings. Cloudflare processes network metadata. The counter database stores daily totals by event and platform only. Reports exclude prompts, keys, account details, repository paths and device identifiers. Disabling reporting stops future events and leaves previous aggregate counts intact.
+
+## Issues and contributions
+
+[Browse open issues](https://github.com/wakeawakee/Connector/issues) or [report a bug or suggest a feature](https://github.com/wakeawakee/Connector/issues/new). Include your operating system, Connector version, steps to reproduce, expected behavior and actual result. Remove private paths, chat content, login links, pairing keys and tokens from screenshots or logs. Please keep security-sensitive details out of public issues.
+
+## License
+
+Connector is available under the [MIT License](LICENSE). Provider subscriptions, CLIs and dependencies retain their own terms.
