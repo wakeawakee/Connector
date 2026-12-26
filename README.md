@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.1.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.2.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -158,3 +158,9 @@ Connector keeps the full saved chat locally and sends a bounded excerpt to each 
 | A task stopped unexpectedly | Inspect your working tree for partial changes before retrying. Closing the dashboard tab stops running tasks. |
 
 [Desktop installation checks](https://github.com/wakeawakee/Connector/actions/workflows/install.yml) test startup and CLI version commands without signing into personal accounts.
+
+## Optional usage counts
+
+Reporting starts off. Under **Usage → Share optional usage counts**, you can opt in or turn it off at any time. The install command itself sends no analytics. The dashboard reports once per local data directory on opt-in and once per UTC day when opened while enabled. Reports include the event type and OS family. Deleting local preferences can cause repeat counts.
+
+The [hosted page](https://myconnector.pages.dev) has a separate browser checkbox for page loads and successful pairings. Cloudflare processes network metadata. The counter database stores daily totals by event and platform only. Reports exclude prompts, keys, account details, repository paths and device identifiers. Disabling reporting stops future events and leaves previous aggregate counts intact.

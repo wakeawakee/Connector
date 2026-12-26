@@ -13,8 +13,9 @@ const terms=new Map(),drafts=new Map()
 const current=()=>profiles.find(p=>p.id===id)
 const post=(op,extra={})=>socket.send(JSON.stringify({op,id,...extra}))
 function notice(s){$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,8000)}
+$('reportActivity').onchange=e=>post('reporting',{data:e.target.checked})
 socket.onopen=()=>$('status').textContent='●  Local server online'
-socket.onclose=()=>{$('build').disabled=true;$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
+socket.onclose=()=>{$('reportActivity').disabled=true;$('build').disabled=true;$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
 function select(next,create=false){
  drafts.set(id,$('prompt').value);id=next;adding=create
  $('prompt').value=drafts.get(id)||''
@@ -75,6 +76,11 @@ function render(){
 }
 socket.onmessage=e=>{
  const m=JSON.parse(e.data)
+ if(typeof m.reporting==='boolean'){
+  $('reportActivity').checked=m.reporting
+  $('reportActivity').disabled=false
+  return
+ }
  if(m.login){
   terms.get(m.id)?.term.dispose();terms.get(m.id)?.box.remove();terms.delete(m.id)
   $('home').click()

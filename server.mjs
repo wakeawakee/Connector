@@ -1,3 +1,4 @@
+import {reporting} from './activity.mjs'
 import {executable} from './runtime.mjs'
 import {loginTracker} from './signin.mjs'
 import {library,contextFor} from './sessions.mjs'
@@ -17,6 +18,7 @@ const host='127.0.0.1:4327'
 const root=path.join(os.homedir(),'.connector-personal')
 const mkdir=p=>fs.mkdirSync(p,{recursive:true,mode:0o700})
 mkdir(root)
+const metrics=reporting(root)
 function within(parent,child){
  const rel=path.relative(parent,child)
  return rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel)
@@ -83,6 +85,8 @@ async function check(p,force=false){
 function updateAll(force=false){for(const p of profiles)update(p,force)}
 setInterval(()=>{if(ws.clients.size)updateAll()},120000).unref()
 ws.on('connection',c=>{
+ send(c,{reporting:metrics.enabled()})
+ void metrics.report()
  let chat=chats.open()
  function emit(m){
   send(c,m)
@@ -160,6 +164,11 @@ ws.on('connection',c=>{
  c.on('message',raw=>{
  try{
  const {op,id,kind,folder,data,cols,rows,mode,ids,verify,images}=JSON.parse(raw)
+ if(op==='reporting'&&typeof data==='boolean'){
+  void metrics.set(data)
+  for(const client of ws.clients)send(client,{reporting:metrics.enabled()})
+  return
+ }
  if(op==="build")return build(folder,data,mode,ids,verify,images).catch(e=>emit({chat:"rejected",text:e.message}))
  if(op==="cancel")return job?.abort()
  if((op==='clear'||op==='resume')&&!job){

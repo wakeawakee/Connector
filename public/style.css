@@ -151,3 +151,5 @@ button:active:not(:disabled){transform:scale(.98)}
 
 #thread .attachment{padding-top:8px}
 #thread .attachment pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:15rem;overflow:auto;font-size:13px}
+
+.analytics{display:block;margin:18px 0;line-height:1.5;cursor:pointer}.analytics input{width:auto;vertical-align:middle}.analytics small{display:block;opacity:.75;max-width:72ch;margin:4px 0 0 22px}
