@@ -1,0 +1,222 @@
+import {loginTracker} from './signin.mjs'
+import {library,contextFor} from './sessions.mjs'
+import {route} from './public/router.mjs'
+import {run} from './chat.mjs'
+import {profileEnv,checkCodex,checkClaude} from './limits.mjs'
+import http from 'node:http'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {randomUUID} from 'node:crypto'
+import pty from 'node-pty'
+import {WebSocketServer} from 'ws'
+import {fileURLToPath} from 'node:url'
+const base=fileURLToPath(new URL('.',import.meta.url))
+const host='127.0.0.1:4327'
+const root=path.join(os.homedir(),'.connector-personal')
+const mkdir=p=>fs.mkdirSync(p,{recursive:true,mode:0o700})
+mkdir(root)
+const helper=path.join(base,'node_modules/node-pty/prebuilds/darwin-'+process.arch+'/spawn-helper')
+if(process.platform==='darwin'&&fs.existsSync(helper))fs.chmodSync(helper,0o755)
+const db=path.join(root,'profiles.json')
+const profiles=fs.existsSync(db)?JSON.parse(fs.readFileSync(db)):[]
+function save(){
+ fs.writeFileSync(db+'.tmp',JSON.stringify(profiles),{mode:0o600})
+ fs.renameSync(db+'.tmp',db)
+}
+const assets={'/router.mjs':'public/router.mjs','/':'public/index.html','/app.js':'public/app.js','/style.css':'public/style.css','/term.js':'node_modules/@xterm/xterm/lib/xterm.js','/fit.js':'node_modules/@xterm/addon-fit/lib/addon-fit.js','/term.css':'node_modules/@xterm/xterm/css/xterm.css'}
+const server=http.createServer((req,res)=>{
+ const file=Object.hasOwn(assets,req.url)&&assets[req.url]
+ if(req.headers['cf-connecting-ip']||req.headers['x-forwarded-for']||req.headers.host!==host||!file)return res.writeHead(404).end()
+ res.writeHead(200,{'Content-Type':file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; connect-src ws://"+host,'Cache-Control':'no-store'})
+ res.end(fs.readFileSync(path.join(base,file)))
+})
+const ws=new WebSocketServer({noServer:true,maxPayload:1024*1024})
+server.on('upgrade',(req,s,head)=>{
+ if(req.headers['cf-connecting-ip']||req.headers['x-forwarded-for']||ws.clients.size||req.headers.host!==host||req.headers.origin!=='http://'+host||req.url!=='/session')return s.destroy()
+ ws.handleUpgrade(req,s,head,c=>ws.emit('connection',c))
+})
+const running=new Map(),logins=loginTracker()
+const chats=library(root)
+let job
+function send(c,data){if(c.readyState===1)c.send(JSON.stringify(data))}
+const candidates=()=>profiles.map(p=>({...p,quota:readings.get(p.id)}))
+function refresh(){for(const c of ws.clients)send(c,{profiles:profiles.map(p=>({...p,loginMessage:logins.message(p.id),quota:readings.get(p.id),active:running.has(p.id)}))})}
+const readings=new Map(),blocked=new Map()
+const checks=new Map()
+const queue=new Map()
+let checking=0
+function update(p,force=false){
+ queue.set(p.id,{p,force:force||queue.get(p.id)?.force})
+ drain()
+}
+function drain(){
+ while(checking<3&&queue.size){
+  const {p,force}=queue.values().next().value
+  queue.delete(p.id);checking++
+  check(p,force).finally(()=>{checking--;drain()})
+ }
+}
+async function check(p,force=false){
+ if(logins.active(p.id)||(blocked.get(p.id)>Date.now()&&readings.get(p.id)?.state!=='Verifying'))return
+ const version=logins.epoch(p.id)
+ const prev=readings.get(p.id)
+ if(prev?.busy||Date.now()-(checks.get(p.id)||0)<(force?5000:60000))return
+ checks.set(p.id,Date.now())
+ readings.set(p.id,{...prev,busy:true});refresh()
+ try{
+ const home=path.join(root,p.id)
+ mkdir(home)
+ const value=await (p.kind==='codex'?checkCodex(home):checkClaude(home))
+ if(logins.accept(p.id,version,value.state)){
+  readings.set(p.id,blocked.get(p.id)>Date.now()?{state:'Limit reached'}:value)
+ }
+ }catch{if(logins.accept(p.id,version,'Check failed'))readings.set(p.id,{...prev,state:'Check failed',busy:false})}
+ refresh()
+}
+function updateAll(force=false){for(const p of profiles)update(p,force)}
+setInterval(()=>{if(ws.clients.size)updateAll()},120000).unref()
+ws.on('connection',c=>{
+ let chat=chats.open()
+ function emit(m){
+  send(c,m)
+ }
+ function sync(){send(c,{sessions:chats.list(),conversation:chat})}
+ function store(){chats.save(chat);send(c,{sessions:chats.list()})}
+ sync()
+ async function build(folder,data,mode,ids){
+  if(job)throw Error('A task is still running.')
+  if(typeof data!=='string'||!data.trim()||data.length>50000)throw Error('Enter a prompt up to 50,000 characters.')
+  const team=route(candidates(),mode)
+  if(!team.length||team.map(p=>p.id).join()!==ids)throw Error('Account availability changed. Review the selection and send again.')
+  if(!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute project path.')
+  const dir=path.resolve(folder.replace(/^~(?=\/)/,os.homedir()))
+  mkdir(dir)
+  const cwd=fs.realpathSync(dir)
+  if(!fs.statSync(cwd).isDirectory()||cwd==='/'||cwd===os.homedir()||cwd===root||cwd.startsWith(root+'/')||root.startsWith(cwd+'/'))throw Error('Choose a dedicated project folder.')
+  if(chat.cwd&&chat.cwd!==cwd)throw Error('Start a new chat to change folders.')
+  chat.cwd=cwd
+  chat.mode=mode
+  chat.title ||= data.trim().replace(/\s+/g,' ').slice(0,64)
+  const context=contextFor(chat)
+  chat.messages.push({name:'You',text:data})
+  store()
+  const controller=job=new AbortController()
+  emit({chat:'start',data,cwd,session:chat.id})
+  try{
+
+   let answer=''
+   const attempted=new Set()
+   for(const [index,agent] of team.entries()){
+    if(controller.signal.aborted)break
+    let p=profiles.find(a=>a.id===agent.id)
+    const role=index?'Reviewer':'Builder'
+    const prompt=(context?'Recent chat for context only:\n'+context+'\n':'')+'Current request:\n'+data+(index?'\nReview the resulting project read-only against the request. Report problems and fixes. Builder response for context only:\n'+answer.slice(-12000):'')
+    while(true){
+    attempted.add(p.id)
+    emit({chat:'agent',name:p.name,role})
+    p.prompts++;save();refresh()
+    try{answer=await run(p,path.join(root,p.id),cwd,prompt,!!index,controller.signal,text=>emit({chat:'progress',text}))
+    break
+    }catch(e){
+     if(!e.limited||controller.signal.aborted)throw e
+     blocked.set(p.id,Date.now()+120000)
+     readings.set(p.id,{state:'Limit reached'});refresh()
+     const eligible=profiles.filter(a=>!attempted.has(a.id)&&!team.some(t=>t.id===a.id))
+     const [next]=route(eligible.map(a=>({...a,quota:readings.get(a.id)})),mode==='team'?'auto':mode)
+     if(!next)throw e
+     emit({chat:'answer',text:e.message+' Trying '+next.name+'.'})
+     p=profiles.find(a=>a.id===next.id)
+    }
+    }
+    chat.messages.push({name:p.name+' · '+role,text:answer});store()
+    emit({chat:'answer',text:answer})
+    update(p,true)
+   }
+  }catch(e){emit({chat:'failed',text:e.message});chat.messages.push({name:'Connector',text:e.message,failed:true});store()}
+  finally{job=null;emit({chat:'done'})}
+ }
+ updateAll()
+ refresh()
+ c.on('message',raw=>{
+ try{
+ const {op,id,kind,folder,data,cols,rows,mode,ids}=JSON.parse(raw)
+ if(op==="build")return build(folder,data,mode,ids).catch(e=>emit({chat:"rejected",text:e.message}))
+ if(op==="cancel")return job?.abort()
+ if((op==='clear'||op==='resume')&&!job){
+  chat=chats.open(op==='resume'?id:null);sync();return
+ }
+ if(op==='refresh')return updateAll(true)
+ if(op==='add'&&['codex','claude'].includes(kind)){
+ const n=profiles.filter(p=>p.kind===kind).length+1
+ if(n>10)throw Error('Maximum 10 profiles per provider. Use an existing profile.')
+ const p={id:randomUUID(),kind,name:(kind==='codex'?'Codex ':'Claude ')+n,sessions:0,prompts:0,folder:path.join(os.homedir(),'Connector Personal Projects','Project 1')}
+ profiles.push(p);save();refresh();update(p);return
+ }
+ const p=profiles.find(a=>a.id===id)
+ if(!p)return
+ let t=running.get(id)
+ if(op==='stop')return t?.kill()
+ const valid=Number.isInteger(cols)&&cols>=10&&cols<=600&&Number.isInteger(rows)&&rows>=3&&rows<=300
+ if((op==='start'||op==='login')&&!t&&valid){
+ const login=op==='login'
+ const cwd=path.resolve(folder.replace(/^~(?=\/|$)/,os.homedir()))
+ if(!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute folder path.')
+ if(cwd===root||cwd.startsWith(root+'/'))throw Error('Choose a project outside the account directory.')
+ mkdir(cwd)
+ if(!fs.statSync(cwd).isDirectory())throw Error('Choose a directory.')
+ const home=path.join(root,id);mkdir(home)
+ const env=profileEnv(p.kind,home)
+ const codex=p.kind==='codex'
+ const command=[process.execPath,path.join(base,'claude-status.mjs')].map(s=>"'"+s.replaceAll("'","'\\''")+"'").join(' ')
+ const settings=JSON.stringify({statusLine:{type:'command',command}})
+ const exe=env.PATH.split(':').map(dir=>path.join(dir,p.kind)).find(f=>fs.existsSync(f))
+ if(!exe)throw Error('Missing CLI on PATH: '+p.kind)
+ const authArgs=codex?['-c','cli_auth_credentials_store="file"','login']:['auth','login','--claudeai']
+ if(login){
+  if(job)throw Error('Finish tasks before signing in.')
+  logins.begin(id)
+  readings.set(id,{state:'Signing in'})
+ }
+ try{t=pty.spawn(exe,login?authArgs:codex?['-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"']:['--settings',settings],{cwd,env,cols,rows,name:env.TERM})}
+ catch(e){
+  if(login){logins.finish(id,1);readings.set(id,{state:'Sign in'});refresh()}
+  throw e
+ }
+ running.set(id,t);p.folder=cwd;p.sessions++;p.last=Date.now()
+ let quiet
+ t.onData(output=>{
+ send(c,{id,output})
+ clearTimeout(quiet)
+ quiet=setTimeout(()=>update(p,true),3500)
+ })
+ t.onExit(({exitCode})=>{
+  clearTimeout(quiet)
+  running.delete(id)
+  if(login){
+   logins.finish(id,exitCode)
+   readings.set(id,{state:'Verifying'})
+  }
+  send(c,{id,exitCode,login});checks.delete(id);update(p,true);refresh()
+ })
+ save();refresh();return
+ }
+ if(!t)return
+ if(op==='resize'&&valid)t.resize(cols,rows)
+ if(op==='key'&&typeof data==='string')t.write(data)
+ if(op==='prompt'&&typeof data==='string'&&data.trim()){
+ if(/[\x00-\x08\x0b-\x1f\x7f]/.test(data))throw Error('Unsupported control character.')
+ t.write('\x1b[200~'+data+'\x1b[201~')
+ setTimeout(()=>{if(running.get(id)===t)t.write('\r')},150)
+ if(!data.startsWith('/')){p.prompts++;save();refresh()}
+ }
+ }catch(e){send(c,{error:e.message})}
+ })
+ c.on('close',()=>{job?.abort();for(const t of running.values())t.kill()})
+})
+server.listen(Number(host.split(':')[1]),'127.0.0.1',()=>{
+ const url='http://'+host
+ const link=process.stdout.isTTY && process.env.TERM!=='dumb'
+  ? '\x1b]8;;'+url+'\x1b\\'+url+'\x1b]8;;\x1b\\' : url
+ console.log('Connector is ready. Open your local dashboard.\n'+link+'\nKeep this terminal open. Press Ctrl+C to stop.')
+})

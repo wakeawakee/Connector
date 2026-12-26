@@ -1,0 +1,35 @@
+{
+  "name": "connector-personal",
+  "version": "1.0.0",
+  "description": "A local workspace for Codex and Claude Code with separate subscription profiles.",
+  "main": "personal.mjs",
+  "scripts": {
+    "start": "node personal.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0",
+    "ws": "^8.23.4"
+  },
+  "private": true,
+  "files": [
+    "chat.mjs",
+    "claude-status.mjs",
+    "limits.mjs",
+    "personal.mjs",
+    "profiles.mjs",
+    "public/app.js",
+    "public/index.html",
+    "public/router.mjs",
+    "public/style.css",
+    "server.mjs",
+    "sessions.mjs",
+    "signin.mjs",
+    "README.md"
+  ]
+}
