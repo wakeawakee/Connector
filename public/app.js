@@ -15,7 +15,7 @@ const post=(op,extra={})=>socket.send(JSON.stringify({op,id,...extra}))
 function notice(s){$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,8000)}
 $('reportActivity').onchange=e=>post('reporting',{data:e.target.checked})
 socket.onopen=()=>$('status').textContent='●  Local server online'
-socket.onclose=()=>{$('reportActivity').disabled=true;$('build').disabled=true;$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
+socket.onclose=()=>{voice.reset();$('reportActivity').disabled=true;$('build').disabled=true;$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
 function select(next,create=false){
  drafts.set(id,$('prompt').value);id=next;adding=create
  $('prompt').value=drafts.get(id)||''
@@ -317,6 +317,7 @@ function bubble(name,text,cls=''){
  return body
 }
 function pending(value){
+ if(value)voice.stop()
  busy=value;renderFiles();listSessions();dashboard()
  for(const k of ['mode','clear','message','selfReview'])$(k).disabled=value
  $('build').textContent=value?'Stop':'Send ↑'
@@ -337,7 +338,7 @@ function onChat(m){
   reply=bubble(m.name+' · '+m.role,'Starting…')
  }
  if(['progress','answer','failed'].includes(m.chat)&&reply){
-  if(m.chat==='answer')renderAnswer(reply,m.text)
+  if(m.chat==='answer'){renderAnswer(reply,m.text);voice.answer(m.text)}
   else reply.textContent=m.text
   scrollChat()
  }
@@ -357,6 +358,7 @@ function listSessions(){
 }
 let changing=false
 function restore(chat){
+ voice.stop()
  resetFiles()
  session=chat.id
  if(chat.cwd)localStorage.setItem('activeChat',session)
@@ -507,6 +509,104 @@ function renderAnswer(body,text){
  }
  body.append(text.slice(start))
  const actions=document.createElement('div')
- actions.append(copyControl('Copy reply',text))
+ actions.append(copyControl('Copy reply',text),voice.control(text))
  body.append(actions)
 }
+
+function voiceControls(field,allowMic){
+ const input=$(field), bar=document.createElement('div'), status=document.createElement('span')
+ bar.className='voiceBar'
+ status.setAttribute('role','status')
+ const button=(title,action)=>{
+  const b=document.createElement('button')
+  b.type='button';b.textContent=title;b.onclick=action
+  return b
+ }
+ const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
+ synth?.getVoices()
+ let active=null,auto=false,serial=0,speaking=false,consented=false
+ const sayStatus=text=>status.textContent=text
+ const label=allowMic&&Recognition?'Dictate':'Device dictation'
+ const dictate=button(label,listen)
+ const read=button('Speak replies',()=>{
+  if(auto){auto=false;stop()}
+  else if(localVoice()){auto=true;sayStatus('New replies will play aloud.')}
+  else return unavailable()
+  read.setAttribute('aria-pressed',String(auto))
+ })
+ read.setAttribute('aria-pressed','false')
+ const halt=button('Stop audio',stop)
+ halt.hidden=true
+ bar.append(dictate,read,halt,status)
+ input.after(bar)
+ function localVoice(){
+  const voices=synth?.getVoices().filter(v=>v.localService)||[]
+  const lang=navigator.language.split('-')[0]
+  return voices.find(v=>v.lang===navigator.language)||voices.find(v=>v.lang.startsWith(lang))||voices[0]
+ }
+ function unavailable(){sayStatus('No local speech voice available. Check your device’s speech settings.')}
+ function stop(){
+  serial++
+  const r=active;active=null
+  if(r)r.abort()
+  if(speaking)synth.cancel()
+  speaking=false;halt.hidden=true;dictate.textContent=label;sayStatus('')
+ }
+ function play(text){
+  stop()
+  const voice=localVoice()
+  if(!voice)return unavailable()
+  const words=text.replace(/^```[^\n]*\n[\s\S]*?^```/gm,' Code block skipped. ').replace(/https?:\/\/\S+/g,' link ').replace(/[*#`]/g,'')
+  const parts=words.match(/.{1,180}(?:\s|$)|.{1,180}/g)||[]
+  const id=serial
+  function next(){
+   if(id!==serial)return
+   if(!parts.length)return stop()
+   const phrase=new SpeechSynthesisUtterance(parts.shift())
+   phrase.voice=voice;phrase.lang=voice.lang
+   phrase.onend=next
+   phrase.onerror=()=>{if(id===serial){stop();sayStatus('Playback unavailable. Try Read aloud.')}}
+   speaking=true;halt.hidden=false;sayStatus('Speaking…')
+   synth.speak(phrase)
+  }
+  next()
+ }
+ function listen(){
+  if(active){try{active.stop()}catch{stop()}return}
+  if(input.disabled)return
+  stop()
+  input.focus()
+  const fallback='Use device dictation here. Mac: Dictation key. Windows: Win + H. Mobile: keyboard mic.'
+  if(!allowMic||!Recognition){sayStatus(fallback);return}
+  if(!consented&&!window.confirm('Use browser dictation? Your browser may send audio to its speech service. Review the transcript before sending.'))return
+  consented=true
+  try{
+   const r=active=new Recognition()
+   r.lang=navigator.language;r.interimResults=true;r.continuous=false
+   let result=false
+   r.onresult=e=>{
+    if(active!==r||input.disabled)return
+    let interim=''
+    for(let i=e.resultIndex;i<e.results.length;i++){
+     const row=e.results[i],t=row[0].transcript.trim()
+     if(!row.isFinal){interim+=t;continue}
+     if(!t)continue
+     const value=input.value+((input.value&&!/\s$/.test(input.value))?' ':'')+t
+     if(value.length>input.maxLength){stop();sayStatus('Message too long. Shorten it and try again.');return}
+     result=true;input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    sayStatus(interim||'Review the draft before sending.')
+   }
+   r.onerror=()=>{if(active===r){stop();sayStatus(fallback)}}
+   r.onend=()=>{if(active===r){active=null;dictate.textContent=label;sayStatus(result?'Review the draft before sending.':'No speech detected. Try again.');input.focus()}}
+   dictate.textContent='Finish dictation';sayStatus('Listening…');r.start()
+  }catch{stop();sayStatus(fallback)}
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+ window.addEventListener('pagehide',stop)
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||speaking))stop()})
+ return {stop,reset(){stop();auto=false;read.setAttribute('aria-pressed','false')},
+  answer(text){if(auto&&!document.hidden)play(text)},
+  control(text){const b=button('Read aloud',()=>play(text));b.className='copyAction';return b}}
+}
+const voice=voiceControls('message',true)

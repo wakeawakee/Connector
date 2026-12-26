@@ -135,6 +135,12 @@ Click **Attach**, drop files on the composer, or paste a screenshot. Review the 
 
 Text attachments become part of saved chat history and can reach later agents. Images are sent to the selected provider. Codex receives a temporary image file that Connector removes when the CLI call finishes. Review sensitive data before sending. Do not attach secrets or credentials.
 
+## Talk to an agent
+
+In the chat composer, choose **Dictate**, allow speech recognition if you want it, and speak one request. Check the draft before pressing **Send**. Your browser may send speech to its recognition provider. For device dictation, focus the message box and use the Mac Dictation key, Windows + H, or the microphone on your keyboard. Availability and accuracy depend on your browser, language and device settings.
+
+Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. They do not open a continuous voice call.
+
 ## Switch without starting over
 
 On **Usage**, click **Use in chat** on an available profile to return to your conversation with that account selected. **Open terminal** starts a separate CLI session.

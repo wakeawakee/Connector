@@ -159,3 +159,9 @@ button:active:not(:disabled){transform:scale(.98)}
 .snippet pre{margin:0;padding:16px;overflow:auto;white-space:pre;font:13px/1.65 ui-monospace,monospace}
 button.copyAction{background:transparent;color:inherit;border:0;padding:6px 4px;font:12px system-ui;cursor:pointer;opacity:.76}
 button.copyAction:hover,button.copyAction:focus-visible{opacity:1;text-decoration:underline}
+.voiceBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.voiceBar button{color:inherit;background:transparent;font:500 12px system-ui;border:1px solid #8886;border-radius:20px;padding:6px 11px}
+.voiceBar button[aria-pressed=true]{color:#111;background:#a4e7c8}
+.voiceBar span{font:12px/1.4 system-ui;opacity:.85;overflow-wrap:anywhere}
+.voiceBar button[hidden]{display:none}
+.copyAction+.copyAction{margin-left:10px}
