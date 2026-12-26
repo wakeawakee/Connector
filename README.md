@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.6.5** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.6.6** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -150,7 +150,7 @@ Use the sidebar button to hide or show navigation. Open **•••** beside a r
 
 ## Talk to an agent
 
-For more natural spoken replies, open **Voices** in the composer. Choose Heart, Emma or Michael, then **Save and preview**. The first preview downloads a verified [Kokoro English model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) of about 92 MB. Playback runs on your CPU and can take a few seconds to start. The choice is saved in this browser. Select System voice to return to device speech. If neural playback fails, Connector tries your system voice.
+For more natural spoken replies, open **Voices** in the composer. Choose Heart, Emma or Michael to save and preview that voice. The first preview downloads a verified [Kokoro English model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) of about 92 MB. Playback runs on your CPU and can take a few seconds to start. The choice is saved in this browser. Select System voice to return to device speech. If neural playback fails, Connector tries your system voice.
 
 Use the localhost dashboard in a current desktop browser on macOS, Windows or Linux. Start with **Dictate**. Confirm the first-use download and wait for **Listening**. Allow microphone access for this site and the browser in system privacy settings. Speak English, pause for about a second, and check the draft before pressing **Send**. Keep turns under 22 seconds. Longer recordings stop with a draft for review.
 

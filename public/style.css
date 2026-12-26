@@ -340,3 +340,5 @@ header #heading{flex:1;min-width:0}
 #recent .moreChat:after{display:none}
 .workspaceDialog>button{display:block;width:100%;text-align:left;margin:6px 0;padding:11px}
 .workspaceDialog>button.danger{color:#e55757}
+
+.workspaceDialog>button.voiceChoice{display:flex;align-items:center;justify-content:space-between;gap:10px}.voiceChoice small{color:inherit;opacity:.75}

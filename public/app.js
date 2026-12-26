@@ -946,17 +946,15 @@ function voiceControls(field,allowMic){
   if(loop||active)return sayStatus('End voice before changing playback.')
   end()
   const d=workspaceDialog('Reply voice','Neural English voices run locally. The first preview downloads a verified 92 MB model from Hugging Face. No chat or audio is uploaded for playback.')
-  const select=document.createElement('select')
-  select.setAttribute('aria-label','Reply voice')
   for(const [key,name] of [['af_heart','Heart · US'],['bf_emma','Emma · UK'],['am_michael','Michael · US'],['system','System voice']]){
-   select.add(new Option(name,key))
+   const preview=button(name,()=>{
+    speaker=key;localStorage.setItem('speaker',speaker)
+    d.close();unlock();play('Hey, good to hear from you. Take your time. We can pick up right where we left off.')
+   })
+   preview.append(el('small',key===speaker?'Selected · Replay':'Use and preview'))
+   preview.className='voiceChoice'
+   d.append(preview)
   }
-  select.value=speaker
-  const preview=button('Save and preview',()=>{
-   speaker=select.value;localStorage.setItem('speaker',speaker)
-   d.close();unlock();play('Hey, good to hear from you. Take your time. We can pick up right where we left off.')
-  })
-  d.append(select,preview)
  })
  const halt=button('Stop audio',()=>end())
  halt.hidden=true
