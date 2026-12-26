@@ -342,3 +342,14 @@ header #heading{flex:1;min-width:0}
 .workspaceDialog>button.danger{color:#e55757}
 
 .workspaceDialog>button.voiceChoice{display:flex;align-items:center;justify-content:space-between;gap:10px}.voiceChoice small{color:inherit;opacity:.75}
+
+#accountDock{display:flex;align-items:center;flex:none;border-top:1px solid #8883;padding-top:6px;margin-top:5px;gap:4px}
+#accountSummary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;padding:9px 10px;font-weight:550}
+#accountCount{font-size:11px;background:#8883;border-radius:12px;min-width:22px;text-align:center;padding:2px 6px}
+#accountDock #add{width:32px;height:32px;padding:0;text-align:center;font-size:18px;display:grid;place-items:center}
+#accountDock #accounts{display:block;position:fixed;z-index:100;overflow:auto;width:min(320px,96vw);max-height:45vh;min-height:0;border:1px solid #444;border-radius:16px;background:#171717;color:white;box-shadow:0 14px 45px #0006;padding:6px}
+#accountDock #accounts[hidden]{display:none}
+#accountDock #accounts button{display:grid;grid-template-columns:10px 1fr;gap:3px 7px;width:100%;text-align:left;padding:10px;color:#eee;white-space:normal}
+#accountDock #accounts button small{grid-column:2;margin:0;color:#bbb;line-height:1.6}
+#accountDock #accounts small[data-low=true]{color:#ffad94}
+@media(max-width:760px){#accountDock{margin:0;padding:0;border:0}}

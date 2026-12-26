@@ -41,6 +41,10 @@ const speech=speechHandler(root)
 const narrate=narrator(root)
 const assets={'/mic.js':'public/mic.js','/pdf.mjs':'node_modules/pdfjs-dist/build/pdf.min.mjs','/pdf.worker.mjs':'node_modules/pdfjs-dist/build/pdf.worker.min.mjs','/router.mjs':'public/router.mjs','/':'public/index.html','/app.js':'public/app.js','/style.css':'public/style.css','/term.js':'node_modules/@xterm/xterm/lib/xterm.js','/fit.js':'node_modules/@xterm/addon-fit/lib/addon-fit.js','/term.css':'node_modules/@xterm/xterm/css/xterm.css'}
 const server=http.createServer((req,res)=>{
+ if(req.url==='/favicon.svg'&&req.headers.host===host&&!req.headers['cf-connecting-ip']&&!req.headers['x-forwarded-for']){
+  res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+  return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x=".5" y=".5" width="31" height="31" rx="8" fill="white" stroke="#aaa"/><path d="M12 12H8a4 4 0 1 1 4-4v16a4 4 0 1 1-4-4h16a4 4 0 1 1-4 4V8a4 4 0 1 1 4 4H12Z" stroke="#111" fill="none" stroke-width="2.5"/></svg>')
+ }
  const file=Object.hasOwn(assets,req.url)&&assets[req.url]
  if(req.headers['cf-connecting-ip']||req.headers['x-forwarded-for']||req.headers.host!==host||!file)return res.writeHead(404).end()
  res.writeHead(200,{'Content-Type':file.endsWith('js')?'text/javascript':file.endsWith('css')?'text/css':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; connect-src ws://"+host,'Cache-Control':'no-store'})

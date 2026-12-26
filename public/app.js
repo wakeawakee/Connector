@@ -44,21 +44,53 @@ function fit(){
 new ResizeObserver(fit).observe($('terms'))
 let preferredMode, supportsPicker=false, openAccounts=location.hash==='#accounts'
 let workspace=true,sessions=[],session,initialSync=true
+const dock=$('accountDock'),summary=$('accountSummary'),panel=$('accounts')
+function closeAccounts(){
+ panel.hidden=true
+ summary.setAttribute('aria-expanded','false')
+}
+function showAccounts(){
+ if(!profiles.length)return
+ const rect=dock.getBoundingClientRect()
+ panel.style.left=Math.max(6,Math.min(rect.left,window.innerWidth-326))+'px'
+ const above=rect.top>window.innerHeight/2
+ panel.style.bottom=above?(window.innerHeight-rect.top-1)+'px':'auto'
+ panel.style.top=above?'auto':(rect.bottom-1)+'px'
+ panel.hidden=false
+ summary.setAttribute('aria-expanded','true')
+ drawAccounts()
+}
+function drawAccounts(){
+ $('accountCount').textContent=String(profiles.length)
+ if(panel.hidden)return
+ const focused=document.activeElement?.dataset.profile
+ panel.replaceChildren(...profiles.map(a=>{
+  const b=el('button',''),q=a.quota||{}
+  profileStyle(b,a);b.dataset.profile=a.id
+  b.append(el('b',a.name))
+  const windows=freshQuota(q)?(q.windows||[]).filter(w=>Number.isFinite(w.left)&&(!w.reset||w.reset>Date.now())):[]
+  if(!windows.length)b.append(el('small',q.busy?'Checking…':loginRequired(a)?'Sign in':q.state==='Connected'?'Refresh usage':q.state||'No reading'))
+  for(const w of windows){
+   const label=w.minutes===300?'5h':w.minutes===10080?'Weekly':w.minutes===0?'Spend':w.minutes+'m'
+   const line=el('small',label+' · '+w.left+'% left'+(w.reset?' · Resets '+date(w.reset):''))
+   line.dataset.low=String(w.left<=15);b.append(line)
+  }
+  b.title='Open '+a.name+' terminal settings'
+  b.onclick=()=>{closeAccounts();select(a.id)}
+  return b
+ }))
+ if(focused)[...panel.children].find(b=>b.dataset.profile===focused)?.focus()
+}
+summary.onmouseenter=summary.onfocus=showAccounts
+summary.onclick=()=>{closeAccounts();$('home').click()}
+dock.onmouseleave=closeAccounts
+dock.onfocusout=()=>queueMicrotask(()=>{if(!dock.contains(document.activeElement))closeAccounts()})
+dock.onkeydown=e=>{if(e.key==='Escape'){summary.focus();closeAccounts()}}
+window.addEventListener('resize',closeAccounts)
+$('sidebar').addEventListener('scroll',closeAccounts)
 function render(){
  const p=current(),live=p?.active
- $('accounts').replaceChildren(...profiles.map(a=>{
- const b=document.createElement('button')
- profileStyle(b,a)
- b.className=a.id===id?'selected':''
- const q=a.quota||{}
- const available=freshQuota(q)&&q.windows?.length&&q.windows.every(w=>!w.reset||w.reset>Date.now())
- const capacity=available?Math.min(...q.windows.map(w=>w.left)):null
- const status=a.active?'Terminal':capacity!==null?capacity+'% left':q.busy?'Checking':loginRequired(a)?'Sign in':q.state||'Checking'
- const stats=el('small',status)
- b.dataset.low=String(capacity!==null&&capacity<=15)
- b.title=a.name+' · '+status+' · '+a.sessions+' sessions · '+a.prompts+' prompts · Open terminal'
- b.append(el('span',a.name),stats);b.onclick=()=>select(a.id);return b
- }))
+ drawAccounts()
  const inChat=!p&&!adding&&workspace
  $('heading').textContent=p?.name||(adding?'Add account':inChat?(sessions.find(s=>s.id===session)?.title||'Workspace'):'Usage')
  if(!inChat)voice.stop()
