@@ -6,7 +6,7 @@ export function library(root){
  fs.mkdirSync(dir,{recursive:true,mode:0o700})
  const index=new Map()
  const file=id=>path.join(dir,id+'.json')
- const summary=({id,title,cwd,mode,updated})=>({id,title,cwd,mode,updated})
+ const summary=({id,title,cwd,mode,updated,schedule,scheduleStatus})=>({id,title,cwd,mode,updated,resumeRequest:schedule?.request,at:schedule?.at,scheduleMode:schedule?.mode,scheduleStatus})
  for(const name of fs.readdirSync(dir)){
   if(!/^[0-9a-f-]{36}\.json$/.test(name))continue
   const chat=JSON.parse(fs.readFileSync(path.join(dir,name)))

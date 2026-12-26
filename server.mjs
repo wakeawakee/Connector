@@ -1,3 +1,4 @@
+import {planResume,duePlan} from './scheduler.mjs'
 import {continuation} from './recovery.mjs'
 import {reporting} from './activity.mjs'
 import {executable} from './runtime.mjs'
@@ -85,28 +86,19 @@ async function check(p,force=false){
 }
 function updateAll(force=false){for(const p of profiles)update(p,force)}
 setInterval(()=>{if(ws.clients.size)updateAll()},120000).unref()
-ws.on('connection',c=>{
- send(c,{reporting:metrics.enabled()})
- void metrics.report()
- let chat=chats.open()
- function emit(m){
-  send(c,m)
- }
- function sync(){send(c,{sessions:chats.list(),conversation:chat})}
- function store(){chats.save(chat);send(c,{sessions:chats.list()})}
- sync()
- async function build(folder,data,mode,ids,verify=false,images=[]){
+ async function execute(chat,emit,store,folder,data,mode,ids,verify=false,images=[],backups=[],permitted=null){
   validateImages(images)
   if(job)throw Error('A task is still running.')
   if(typeof data!=='string'||!data.trim()||data.length>50000)throw Error('Enter a prompt up to 50,000 characters.')
-  const team=route(candidates(),mode)
+  const team=route(candidates().filter(p=>!permitted||permitted.includes(p.id)),mode)
   if(!team.length||team.map(p=>p.id).join()!==ids)throw Error('Account availability changed. Review the selection and send again.')
   if(process.platform==='win32'?!/^[A-Za-z]:[\\/]/.test(folder)&&!folder.startsWith('~/'):!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute project path.')
   const dir=path.resolve(folder.replace(/^~(?=\/)/,os.homedir()))
-  mkdir(dir)
+  if(!permitted)mkdir(dir)
   const cwd=fs.realpathSync(dir)
   if(!fs.statSync(cwd).isDirectory()||unsafeFolder(cwd))throw Error('Choose a dedicated project folder.')
   if(chat.cwd&&chat.cwd!==cwd)throw Error('Start a new chat to change folders.')
+  if(chat.schedule){delete chat.schedule;chat.scheduleStatus='Cancelled by new message'}
   chat.cwd=cwd
   chat.mode=mode
   chat.title ||= data.trim().replace(/\s+/g,' ').slice(0,64)
@@ -155,7 +147,7 @@ ws.on('connection',c=>{
        notes=(notes+'\n'+info).slice(-8000)
        chat.messages.push({name:'Connector · Checkpoint',text:info,steps});store()
       }
-      const eligible=profiles.filter(a=>!attempted.has(a.id)&&!team.some(t=>t.id===a.id))
+      const eligible=profiles.filter(a=>(!permitted||permitted.includes(a.id))&&!attempted.has(a.id)&&!team.some(t=>t.id===a.id))
       const [next]=route(eligible.map(a=>({...a,quota:readings.get(a.id)})),mode==='team'?'auto':mode)
       if(!next)throw Error(e.message+' No eligible account remains. Choose another account in this chat or wait for a reset.')
       emit({chat:'answer',text:e.message+' Trying '+next.name+'.'})
@@ -175,11 +167,91 @@ ws.on('connection',c=>{
   }catch(e){emit({chat:'failed',text:e.message});chat.messages.push({name:'Connector',text:e.message,failed:true});store()}
   finally{job=null;emit({chat:'done'})}
  }
+let scheduledId=null,view=null,lastPoll=0
+function announce(state){
+ for(const client of ws.clients)send(client,{sessions:chats.list(),scheduledId,...state})
+}
+function saveScheduled(record){
+ chats.save(record)
+ view?.update(record)
+ announce({})
+}
+async function runDue(){
+ if(job||scheduledId||running.size||checking||queue.size) return
+ const now=Date.now()
+ const due=chats.list().filter(s=>s.at&&s.at<=now).sort((a,b)=>a.at-b.at)
+ if(!due.length)return
+ if(now-lastPoll>120000){
+  lastPoll=now
+  updateAll()
+  if(checking||queue.size)return
+ }
+ for(const summary of due){
+  const record=chats.open(summary.id)
+  const result=duePlan(record,candidates(),now)
+  if(!result||result.wait)continue
+  const plan=record.schedule
+  delete record.schedule
+  record.scheduleStatus=result.error||'Started'
+  saveScheduled(record)
+  if(result.error)continue
+  scheduledId=record.id
+  let failed=false
+  const emit=m=>{
+   if(m.chat==='failed')failed=true
+   if(m.chat==='agent'||m.chat==='activity')announce({scheduleEvent:m.chat==='agent'?m.name:m.step.label})
+  }
+  announce({scheduleEvent:'Starting scheduled task'})
+  try{
+   await execute(record,emit,()=>saveScheduled(record),record.cwd,plan.request,plan.mode,result.agent.id,false,[],[],result.allowed)
+  }catch{failed=true}
+  finally{
+   scheduledId=null
+   record.scheduleStatus=failed?'Stopped · check the conversation':'Completed'
+   saveScheduled(record)
+   announce({finishedSession:record.id})
+  }
+  break
+ }
+}
+setInterval(()=>runDue().catch(()=>console.warn('Could not process a scheduled session.')),10000).unref()
+ws.on('connection',c=>{
+ send(c,{reporting:metrics.enabled()})
+ void metrics.report()
+ let chat=chats.open()
+ function emit(m){
+  send(c,m)
+ }
+ function sync(){send(c,{sessions:chats.list(),conversation:chat})}
+ function store(){chats.save(chat);send(c,{sessions:chats.list()})}
+ sync()
+ const build=(...args)=>execute(chat,emit,store,...args)
+ view={client:c,update(record){if(chat.id===record.id)chat=record}}
+ announce({})
  updateAll()
  refresh()
  c.on('message',raw=>{
  try{
- const {op,id,kind,folder,data,cols,rows,mode,ids,verify,images}=JSON.parse(raw)
+ const {op,id,kind,chrome,folder,data,cols,rows,mode,ids,verify,images}=JSON.parse(raw)
+ if(['renameChat','schedule','unschedule'].includes(op)){
+  if(job||scheduledId)throw Error('Wait for the current task to finish.')
+  if(!id)throw Error('Select a saved chat.')
+  const record=chats.open(id)
+  if(op==='renameChat'){
+   if(typeof data!=='string'||!data.trim()||data.length>100)throw Error('Choose a title up to 100 characters.')
+   record.title=data.trim()
+  }else if(op==='schedule'){
+   record.schedule=planResume(record,data,candidates())
+   delete record.scheduleStatus
+  }else{
+   delete record.schedule
+   record.scheduleStatus='Cancelled'
+  }
+  saveScheduled(record)
+  send(c,{scheduleNotice:op==='schedule'?'Session scheduled':op==='unschedule'?'Schedule cancelled':'Chat renamed'})
+  return
+ }
+ if(scheduledId&&!['build','clear','resume','cancel','refresh'].includes(op))throw Error('A scheduled task is running.')
  if(op==='reporting'&&typeof data==='boolean'){
   void metrics.set(data)
   for(const client of ws.clients)send(client,{reporting:metrics.enabled()})
@@ -187,7 +259,7 @@ ws.on('connection',c=>{
  }
  if(op==="build")return build(folder,data,mode,ids,verify,images).catch(e=>emit({chat:"rejected",text:e.message}))
  if(op==="cancel")return job?.abort()
- if((op==='clear'||op==='resume')&&!job){
+ if((op==='clear'||op==='resume')&&(!job||scheduledId)){
   chat=chats.open(op==='resume'?id:null);sync();return
  }
  if(op==='refresh')return updateAll(true)
@@ -219,10 +291,18 @@ ws.on('connection',c=>{
  const authArgs=codex?['-c','cli_auth_credentials_store="file"','login']:['auth','login','--claudeai']
  if(login){
   if(job)throw Error('Finish tasks before signing in.')
+  for(const entry of chats.list()){
+   if(!entry.at)continue
+   const record=chats.open(entry.id)
+   if(!record.schedule.allowed.includes(id))continue
+   delete record.schedule
+   record.scheduleStatus='Cancelled by profile sign-in'
+   saveScheduled(record)
+  }
   logins.begin(id)
   readings.set(id,{state:'Signing in'})
  }
- try{t=pty.spawn(exe,login?authArgs:codex?['-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"']:['--settings',settings],{cwd,env,cols,rows,name:env.TERM})}
+ try{t=pty.spawn(exe,login?authArgs:codex?['-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"']:['--settings',settings,...(chrome===true?['--chrome']:[])],{cwd,env,cols,rows,name:env.TERM})}
  catch(e){
   if(login){logins.finish(id,1);readings.set(id,{state:'Sign in'});refresh()}
   throw e
@@ -256,7 +336,7 @@ ws.on('connection',c=>{
  }
  }catch(e){send(c,{error:e.message})}
  })
- c.on('close',()=>{job?.abort();for(const t of running.values())t.kill()})
+ c.on('close',()=>{if(view?.client===c)view=null;if(!scheduledId)job?.abort();for(const t of running.values())t.kill()})
 })
 server.listen(Number(host.split(':')[1]),'127.0.0.1',()=>{
  const url='http://'+host

@@ -35,14 +35,24 @@ test('four pinned profiles share a conversation and project, review stays read-o
  const events=[],calls=[]
  mock.module('node:http',{exports:{default:{createServer:()=>Object.assign(new EventEmitter(),{listen(){}})}}})
  mock.module('ws',{exports:{WebSocketServer:class extends EventEmitter{constructor(){super();bus=this;this.clients=new Set()}}}})
- mock.module('node-pty',{exports:{default:{}}})
+ const launches=[]
+ mock.module('./runtime.mjs',{exports:{executable:kind=>kind}})
+ mock.module('node-pty',{exports:{default:{spawn(exe,args){
+  launches.push({exe,args})
+  return {onData(){},onExit(){},kill(){}}
+ }}}})
  const quota=async()=>({state:'Connected',windows:[{left:50}],at:Date.now()})
- mock.module('./limits.mjs',{exports:{profileEnv(){},checkCodex:quota,checkClaude:quota}})
+ mock.module('./limits.mjs',{exports:{profileEnv(){return {}},checkCodex:quota,checkClaude:quota}})
  mock.module('./chat.mjs',{exports:{validateImages(){},async run(p,_,cwd,prompt,review){
   calls.push({id:p.id,cwd,prompt,review})
   if(limited===true||limited===p.id)throw Object.assign(Error('Limit'),{limited:true,started:true,detail:'partial work before limit'})
   return 'answer-'+p.id
  }}})
+ let runDue
+ t.mock.method(globalThis,'setInterval',(fn,ms)=>{
+  if(ms===10000)runDue=fn
+  return {unref(){}}
+ })
  await import('./server.mjs')
  const client=Object.assign(new EventEmitter(),{readyState:1,send:s=>events.push(JSON.parse(s))})
  bus.clients.add(client);bus.emit('connection',client);await tick()
@@ -78,4 +88,31 @@ test('four pinned profiles share a conversation and project, review stays read-o
  assert.equal(events.filter(e=>e.chat==='start').at(-1).session,starts[0].session)
  assert.equal(events.filter(e=>e.chat==='answer').at(-1).text,'answer-'+calls.at(-1).id)
  assert.deepEqual(route(profiles.map(p=>({...p,quota:{state:'Connected',windows:[{left:p.id==='2'?0:70}]}})),'profile:2'),[])
+ const id=starts[0].session
+ send({op:'renameChat',id,data:'New name'})
+ const now=Date.now()
+ const plan={op:'schedule',id,data:{at:now+18000000,request:'finish once',mode:'auto'}}
+ send(plan)
+ send({op:'unschedule',id})
+ send({op:'resume',id})
+ assert.equal(events.at(-1).conversation.title,'New name')
+ assert.equal(events.at(-1).conversation.schedule,undefined)
+ send(plan)
+ assert.equal(events.at(-1).scheduleNotice,'Session scheduled')
+ const count=calls.length
+ bus.clients.delete(client);client.emit('close')
+ await runDue()
+ assert.equal(calls.length,count)
+ limited=false
+ t.mock.method(Date,'now',()=>now+18000001)
+ await runDue();await tick();await runDue();await tick();await runDue()
+ assert.equal(calls.length,count+1)
+ assert.equal(calls.at(-1).cwd,folder)
+ assert.match(calls.at(-1).prompt,/answer-3[\s\S]*finish once/)
+ const saved=JSON.parse(fs.readFileSync(path.join(data,'chats',id+'.json')))
+ assert.equal(saved.scheduleStatus,'Completed')
+ assert.equal(saved.schedule,undefined)
+ bus.clients.add(client);bus.emit('connection',client);await tick()
+ for(const id of ['2','3','0'])send({op:'start',id,folder,chrome:id!=='3',cols:90,rows:25})
+ assert.deepEqual(launches.map(l=>[l.exe,l.args.includes('--chrome')]),[['claude',true],['claude',false],['codex',false]])
 })

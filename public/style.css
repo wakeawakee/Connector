@@ -240,3 +240,10 @@ dialog.workspaceDialog{width:min(620px,94vw);max-width:94vw;max-height:84dvh;ove
 .folderChats button small{flex-shrink:0;opacity:.75}
 #actions{flex-wrap:wrap}
 @media(max-width:760px){#projects,#integrations{width:auto;flex:none;margin:0}.folderChats button{align-items:start;flex-direction:column}.workspaceDialog h2{display:block;font-size:20px}}
+
+.workspaceDialog .row,.sessionActions{flex-wrap:wrap}
+.sessionActions{display:flex;align-items:center;gap:6px;margin:0 0 10px 6px}
+.sessionActions button{width:auto;padding:5px 8px;font-size:12px;border:1px solid #8884}
+.scheduleField{display:block;margin:16px 0 8px;font-size:13px}
+.scheduleField :is(input,select,textarea){display:block;width:100%;margin-top:6px;font:inherit;padding:10px;border-radius:10px;background:var(--panel);color:inherit;border:1px solid #8886}
+.scheduledStop{position:fixed;bottom:16px;right:16px;z-index:99;max-width:90vw;background:var(--panel);color:var(--ink);border:1px solid #8888}

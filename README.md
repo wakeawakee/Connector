@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.4.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.5.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -53,7 +53,7 @@ These commands execute code from this repository. Review the [shell installer](i
 
 ### Open the dashboard
 
-**Returning Mac owners** — If your Mac has a registered owner installation, the shell command reopens [your existing workspace on port 4317](http://127.0.0.1:4317). It uses your original profiles and chats in place. If the server was stopped, it starts locally with web sharing off. If another tab is connected, use that tab. Closing the last dashboard during a task stops the task.
+**Returning Mac owners** — If your Mac has a registered owner installation, the shell command reopens [your existing workspace on port 4317](http://127.0.0.1:4317). It uses your original profiles and chats in place. If the server was stopped, it starts locally with web sharing off. If another tab is connected, use that tab. Closing the last dashboard stops interactive work. Scheduled runs continue.
 
 **New installations** — Wait for this message.
 
@@ -143,6 +143,13 @@ In the chat composer, choose **Dictate**, allow speech recognition if you want i
 Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. After a two-second pause, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
 
 ## Projects and sessions
+
+**Rename** a project in Projects to change its label in this browser. The folder stays in place. Rename chat saves the new title locally.
+
+**Schedule** a saved chat in Projects. Choose a local time or **In 5 hours**, review the continuation message, then select a profile, provider, or Auto. The agent can edit the project and use subscription quota. Keep the computer awake and Connector running. You can close the tab. Close interactive terminals before the scheduled time. Connector waits up to 24 hours for an idle server and a fresh positive quota reading. Snapshot-only accounts cannot run unattended. A new message cancels the schedule. Use **Edit schedule** to change or cancel it. Reopen the chat to see results. This creates one new turn with saved context. It cannot restore a stopped process or unsaved terminal state.
+
+**Browser tasks** — Install and sign into the [official Claude extension](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) in Brave or Chrome. In **Plugins & tools**, choose **Start Claude in Chrome** for a signed-in Claude profile. Review browser permissions and run `/chrome` in that terminal to check the connection. Follow [Anthropic’s setup guide](https://code.claude.com/docs/en/chrome) if prompted to reconnect. Use only trusted websites. Browser access stays in the interactive Claude terminal.
+
 
 1. Open **Projects** and enter the full path of a trusted repository. Existing conversations are grouped by their folder automatically.
 2. Choose **New session** beside a folder for a fresh chat in that project. Send the first message to save it. Sessions share files but have separate conversation histories.

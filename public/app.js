@@ -8,7 +8,7 @@ function theme(value){
 theme(localStorage.getItem('theme')||'black')
 $('theme').onclick=()=>theme(document.documentElement.dataset.theme==='black'?'light':'black')
 const socket=new WebSocket('ws://'+location.host+'/session')
-let profiles=[],id,adding=false,timer,pendingProvider
+let backgroundId=null,profiles=[],id,adding=false,timer,pendingProvider
 const terms=new Map(),drafts=new Map()
 const current=()=>profiles.find(p=>p.id===id)
 const post=(op,extra={})=>socket.send(JSON.stringify({op,id,...extra}))
@@ -90,6 +90,17 @@ socket.onmessage=e=>{
   notice(m.exitCode?'Sign-in ended. Checking profile status…':'Waiting for the provider to confirm this profile…')
   return
  }
+ if(m.scheduleNotice)notice(m.scheduleNotice)
+ if('scheduledId' in m){
+  backgroundId=m.scheduledId
+  stopScheduled.hidden=!backgroundId
+  if(m.scheduleEvent)stopScheduled.textContent='Stop scheduled task · '+m.scheduleEvent
+  routing()
+ }
+ if(m.finishedSession&&m.finishedSession===session){
+  if(!reading&&!draftsFiles.length&&!$('message').value.trim())post('resume',{id:session})
+  else notice('Scheduled task ended. Reopen this chat to see the result.')
+ }
  if(m.sessions){
   sessions=m.sessions
   if(m.conversation){
@@ -147,7 +158,7 @@ document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{
  post('add',{kind:pendingProvider})
 })
 $('start').onclick=()=>openTerminal(false)
-function openTerminal(login){
+function openTerminal(login,chrome=false){
  const old=terms.get(id);old?.term.dispose();old?.box.remove()
  const box=document.createElement('div');$('terms').append(box)
  const term=new Terminal({fontSize:14,fontFamily:'Menlo, monospace',cursorBlink:true,theme:{background:'#101215',foreground:'#eff2f5'},scrollback:6000})
@@ -156,7 +167,7 @@ function openTerminal(login){
  const key=id
  term.onData(data=>post('key',{id:key,data}))
  terms.set(id,{term,fit,box,login})
- post(login?'login':'start',{folder:$('folder').value,cols:90,rows:25})
+ post(login?'login':'start',{chrome,folder:$('folder').value,cols:90,rows:25})
  term.focus()
 }
 $('stop').onclick=()=>{if(confirm('End this terminal session?'))post('stop')}
@@ -288,7 +299,7 @@ function routing(){
   const rank=team.findIndex(a=>a.id===b.dataset.profile)
   if(rank>=0)b.dataset.role=rank?'Reviewer':'Builder'
  }
- $('build').disabled=!team.length||socket.readyState!==WebSocket.OPEN
+ $('build').disabled=!!backgroundId||!team.length||socket.readyState!==WebSocket.OPEN
  $('route').textContent=team.map(p=>p.name).join(' → ')||($('mode').value==='team'?'Two available accounts needed':'No available account')
  $('hint').textContent=team.length?(team.length===2?'Builder → read-only reviewer':'Builder · can edit this folder'):'Open Usage to connect a subscription.'
  if(mode.startsWith('profile:'))$('hint').textContent=team.length?'Pinned for this chat · Change accounts here anytime':'Choose another account to continue in this chat.'
@@ -372,7 +383,7 @@ function listSessions(){
  const query=$('filterChats').value.trim().toLowerCase()
  const matches=sessions.filter(s=>(s.title+' '+s.cwd).toLowerCase().includes(query))
  $('recent').replaceChildren(...matches.map(s=>{
-  const btn=el('button',s.title,s.id===session?'selected':'')
+  const btn=el('button',(s.at?'◷ ':'')+s.title,s.id===session?'selected':'')
   btn.title=s.cwd;btn.disabled=busy
   btn.onclick=()=>post('resume',{id:s.id})
   return btn
@@ -913,7 +924,7 @@ function workspaceDialog(title,description){
  document.body.append(d);d.showModal()
  return d
 }
-function projectName(folder){return folder.split(/[\\/]/).filter(Boolean).at(-1)||folder}
+function projectName(folder){return localStorage.getItem('projectLabel:'+folder)||folder.split(/[\\/]/).filter(Boolean).at(-1)||folder}
 function canLeaveDraft(){
  return !busy&&!reading&&(!($('message').value.trim()||draftsFiles.length)||confirm('Leave the current unsent draft and attachments?'))
 }
@@ -948,7 +959,13 @@ $('projects').onclick=()=>{
     $('filterChats').value=''
     d.close();post('clear')
    }
-   head.append(title,start);group.append(head,el('small',folder))
+   const rename=el('button','Rename project')
+   rename.onclick=()=>{
+    const next=prompt('Project label in this browser. Leave blank to use the folder name.',title.textContent)
+    if(next===null)return
+    localStorage.setItem('projectLabel:'+folder,next.trim().slice(0,100));draw()
+   }
+   head.append(title,start,rename);group.append(head,el('small',folder))
    const rows=el('div','','folderChats')
    for(const chat of chats){
     const btn=el('button','',chat.id===session?'selected':'')
@@ -956,7 +973,19 @@ $('projects').onclick=()=>{
     const mode=chat.mode?.startsWith('profile:')?profiles.find(p=>'profile:'+p.id===chat.mode)?.name||'Pinned':chat.mode||'auto'
     btn.append(el('span',chat.title),el('small',mode+' · '+date(chat.updated)))
     btn.onclick=()=>{if(canLeaveDraft()){d.close();post('resume',{id:chat.id})}}
-    rows.append(btn)
+    const actions=el('div','','sessionActions')
+    const rename=el('button','Rename chat'),schedule=el('button',chat.at?'Edit schedule':'Schedule')
+    rename.disabled=schedule.disabled=busy||!!backgroundId
+    rename.onclick=()=>{
+     const data=prompt('Chat name',chat.title)?.trim()
+     if(!data)return
+     if(data.length>100)return alert('Use up to 100 characters.')
+     d.close();post('renameChat',{id:chat.id,data})
+    }
+    schedule.onclick=()=>{d.close();scheduleDialog(chat)}
+    actions.append(rename,schedule)
+    if(chat.at||chat.scheduleStatus)actions.append(el('small',chat.at?new Date(chat.at).toLocaleString():chat.scheduleStatus))
+    rows.append(btn,actions)
    }
    if(!chats.length){
     const forget=el('button','Remove shortcut','copyAction')
@@ -994,6 +1023,15 @@ $('integrations').onclick=()=>{
   head.append(el('b',p.name),btn)
   group.append(head,el('small',p.quota?.state||'Checking…'))
   group.append(el('p',p.kind==='claude'?'Plugins · /plugin     Tools · /mcp     Browser · /chrome':'Plugins · /plugins     Tools · /mcp'))
+  if(p.kind==='claude'&&!p.active){
+   const launch=el('button','Start Claude in Chrome')
+   launch.disabled=btn.disabled||!!backgroundId
+   launch.onclick=()=>{
+    if(!confirm('Start Claude Code with browser tools in '+(folder||p.folder)+'? Claude may access signed-in sites. Approve only trusted actions in the extension.'))return
+    btn.click();openTerminal(false,true)
+   }
+   group.append(launch)
+  }
   if(p.active)group.append(el('small','Active terminal · '+p.folder))
   d.append(group)
  }
@@ -1037,3 +1075,45 @@ toolsMenu.onclick=()=>{
 }
 $('usage').after(toolsMenu)
 toolsMenu.hidden=true
+
+const stopScheduled=el('button','Stop scheduled task','scheduledStop')
+stopScheduled.hidden=true
+stopScheduled.onclick=()=>post('cancel')
+document.body.append(stopScheduled)
+function scheduleDialog(chat){
+ const d=workspaceDialog('Resume once',chat.title+' · '+chat.cwd)
+ const time=el('input'),mode=el('select'),request=el('textarea')
+ time.type='datetime-local'
+ const setTime=ms=>{
+  const date=new Date(Math.ceil(ms/60000)*60000)
+  time.value=new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
+ }
+ setTime(chat.at||Date.now()+18000000)
+ const later=el('button','In 5 hours')
+ later.onclick=()=>setTime(Date.now()+18000000)
+ mode.add(new Option('Auto · any eligible account','auto'))
+ for(const kind of ['codex','claude'])mode.add(new Option(kind==='codex'?'Codex only':'Claude only',kind))
+ for(const p of profiles)mode.add(new Option(p.name,'profile:'+p.id))
+ mode.value=chat.scheduleMode||chat.mode||'auto'
+ if(!mode.value)mode.value='auto'
+ request.rows=4;request.maxLength=2000
+ request.value=chat.resumeRequest||'Continue the unfinished task in this chat. Check existing work first. Do not repeat external actions. If already complete, report and stop.'
+ for(const [name,input] of [['Local date and time',time],['Run with',mode],['Continuation message',request]]){
+  const label=el('label',name,'scheduleField')
+  label.append(input);d.append(label)
+  if(input===time)d.append(later)
+ }
+ d.append(el('p','Can edit this folder and spend quota on eligible profiles connected now. Keep Connector running and your device awake. Waits up to 24 hours for fresh quota and idle terminals. Sending a new message cancels the schedule.'))
+ const save=el('button',chat.at?'Update schedule':'Schedule resume','primary')
+ save.onclick=()=>{
+  const at=new Date(time.value).getTime()
+  if(!(at>Date.now())||!request.value.trim())return alert('Choose a future time and enter a message.')
+  post('schedule',{id:chat.id,data:{at,mode:mode.value,request:request.value}});d.close()
+ }
+ d.append(save)
+ if(chat.at){
+  const cancel=el('button','Cancel schedule')
+  cancel.onclick=()=>{post('unschedule',{id:chat.id});d.close()}
+  d.append(cancel)
+ }
+}

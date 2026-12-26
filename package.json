@@ -1,6 +1,6 @@
 {
   "name": "connector-personal",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "A local workspace for Codex and Claude Code with separate subscription profiles.",
   "main": "personal.mjs",
   "scripts": {
@@ -33,6 +33,7 @@
     "public/style.css",
     "server.mjs",
     "sessions.mjs",
+    "scheduler.mjs",
     "signin.mjs",
     "README.md",
     "recovery.mjs",
