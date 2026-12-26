@@ -253,3 +253,78 @@ dialog.workspaceDialog{width:min(620px,94vw);max-width:94vw;max-height:84dvh;ove
 #cards .accountEmail{font-size:13px;line-height:1.45;overflow-wrap:anywhere;user-select:text;margin:6px 0 12px;color:var(--ink);unicode-bidi:isolate}
 
 .voiceBar meter{width:64px;height:14px;accent-color:#3da37d}
+
+/* Compact workspace */
+#workspace #thread,#workspace #dock{width:min(94%,752px)}
+#workspace #dock{padding:5px 3px 10px;scrollbar-width:thin}
+#workspace #chat{display:flex;flex-flow:row wrap;align-items:center;gap:5px;margin:6px 0 3px;padding:10px 11px;border-radius:23px;box-shadow:0 2px 14px #0000000b}
+#workspace #message{display:block;flex:0 0 100%;margin:0;min-height:30px;height:30px;max-height:min(22vh,180px);resize:none;overflow-y:auto;padding:3px 6px;font:400 15px/24px system-ui}
+#workspace #chat>.row,#chat .voiceBar{display:contents}
+#chat #fileList{flex-basis:100%}
+#chat #fileList:empty,#chat .voiceBar span:empty{display:none}
+#chat #attach,#chat #mode,#chat .row button:not(#build),#chat .voiceBar button{height:32px;border-radius:18px;padding:0 10px;font-size:12px;white-space:nowrap;background:transparent;color:inherit;border:1px solid transparent}
+#chat #attach{width:32px;padding:0;border-color:var(--line);font-size:20px;line-height:1}
+#chat .row button:not(#build):not(#attach){order:2;border-color:var(--line)}
+#chat #mode{order:1;flex:0 1 auto;max-width:180px;min-width:0;background:var(--soft);font-weight:550}
+#chat #reviewOption:not([hidden]){order:3;width:auto;margin:0 auto 0 4px;font-size:11px}
+#chat .voiceBar button{order:4}
+#chat .voiceBar button[data-voice]{width:32px;justify-content:center;padding:0;font-size:0;gap:0}
+#chat .voiceBar [data-voice]::before{content:'';display:block;height:18px;width:18px;background:currentColor;margin:auto}
+#chat .voiceBar [data-voice="Dictate"]:before{clip-path:polygon(35% 15%,40% 5%,60% 5%,65% 15%,65% 55%,60% 65%,40% 65%,35% 55%,35% 15%,15% 45%,25% 45%,25% 60%,35% 72%,65% 72%,75% 60%,75% 45%,85% 45%,85% 60%,72% 78%,55% 82%,55% 100%,45% 100%,45% 82%,28% 78%,15% 60%,15% 45%)}
+#chat .voiceBar [data-voice="Speak replies"]:before{clip-path:polygon(3% 35%,24% 35%,51% 12%,51% 88%,24% 65%,3% 65%,3% 35%,61% 32%,69% 25%,78% 41%,78% 59%,69% 75%,61% 68%,68% 56%,68% 44%,61% 32%,78% 13%,86% 7%,98% 34%,98% 66%,86% 93%,78% 87%,89% 62%,89% 38%,78% 13%,61% 32%)}
+#chat .voiceBar [data-voice="Voice mode"]{margin-left:auto;background:var(--soft)}
+#chat .voiceBar [aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#chat .voiceBar [data-voice="Voice mode"][aria-pressed=true]{background:#ffe2de;color:#84201a}
+#chat .voiceBar span,#chat .voiceBar meter{order:7}
+#chat .voiceBar span:not(:empty){flex:1 1 75%;padding:3px 6px}
+#chat #build{order:6;width:34px;height:34px;min-width:34px;padding:0;font-size:21px;line-height:1;border-radius:50%}
+#chat .row button:not(#build):hover,#chat .voiceBar button:hover{background:var(--soft)}
+#chat .voiceBar button[aria-pressed=true]:hover{color:var(--ink)}
+#dock #keyhelp,#routing #hint{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#dock #routing{min-height:23px;justify-content:start;gap:10px;color:inherit}
+#routing #route,#routing #manage,#dock details summary{font-size:11px;color:inherit;opacity:.72;font-weight:500;line-height:20px}
+#routing #manage{padding:2px}
+#dock details{margin:-22px 9px 0 auto;width:fit-content;max-width:96%}
+#dock details summary{width:fit-content;margin-left:auto}
+#workspace #thread>div{margin:4px 0;padding:12px 2px}
+#workspace #thread .mine{padding:10px 15px;border-radius:18px 18px 5px 18px}
+#workspace #thread .mine>b{display:none}
+#thread .mine>.copyAction{margin-top:4px;font-size:11px;padding:2px 5px}
+#workspace #balances button{padding:7px 11px;border-radius:11px;min-width:150px}
+#workspace #balances small{margin-top:2px}
+#workspace #balances .capacity{margin-top:5px;height:3px}
+#projectbar button{white-space:nowrap}
+#accounts button{display:flex;align-items:center;gap:8px;line-height:1.4;padding:9px 10px}
+#accounts button:before{content:'';width:7px;height:7px;border-radius:100%;background:var(--provider,#999)}
+#accounts button small{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums}
+#accounts button[data-low=true] small{color:#ffb09f}
+@media(min-width:761px){
+ aside{flex:none;width:248px;padding:18px 12px 12px;overflow-y:auto;scrollbar-width:thin}
+ aside h2{margin-bottom:15px}
+ aside>button{padding:9px 12px;flex-shrink:0}
+ aside label{font:600 11px system-ui;letter-spacing:.03em;margin:17px 10px 7px}
+ #filterChats{margin:0 0 5px;border-radius:10px;padding:8px 11px;font-size:12px}
+ #recent,#accounts{scrollbar-width:thin;min-height:65px}
+ #recent{flex:1 1 190px;max-height:none}
+ #accounts{max-height:27vh;flex-shrink:0}
+ #recent button{font-size:13px;font-weight:500;padding:8px 11px;border-radius:10px;line-height:1.45}
+ #recent button:after{display:block;content:attr(data-meta);color:#aaa;font-size:11px;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+ #recent button.selected{background:#ffffff14;box-shadow:inset 2px 0 #bbb}
+ aside footer{padding:9px 10px 0;font-size:11px}
+ aside footer p{display:none}
+}
+@media(max-width:760px){
+ #accounts button{width:auto}
+ #projectbar span{display:none}
+ #workspace #projectbar{gap:3px;padding:2px 6px}
+ #chat #mode{max-width:130px}
+}
+@media(max-width:610px),(min-width:761px) and (max-width:915px){
+ #chat #reviewOption:not([hidden]){order:8;margin:0 5px}
+ #chat .voiceBar [data-voice]{width:28px}
+ #workspace #chat{gap:3px;padding:8px}
+ #chat #mode{max-width:116px}
+ #dock details{margin:0 8px}
+ #dock details summary{margin-left:0}
+ #routing{flex-wrap:wrap}
+}

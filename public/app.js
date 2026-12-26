@@ -37,10 +37,14 @@ function render(){
  const b=document.createElement('button')
  profileStyle(b,a)
  b.className=a.id===id?'selected':''
- b.textContent=(a.active?'●  ':'○  ')+a.name
- const stats=document.createElement('small')
- stats.textContent=a.sessions+' sessions · '+a.prompts+' prompts'
- b.append(stats);b.onclick=()=>select(a.id);return b
+ const q=a.quota||{}
+ const available=freshQuota(q)&&q.windows?.length&&q.windows.every(w=>!w.reset||w.reset>Date.now())
+ const capacity=available?Math.min(...q.windows.map(w=>w.left)):null
+ const status=a.active?'Terminal':capacity!==null?capacity+'% left':q.busy?'Checking':loginRequired(a)?'Sign in':q.state||'Checking'
+ const stats=el('small',status)
+ b.dataset.low=String(capacity!==null&&capacity<=15)
+ b.title=a.name+' · '+status+' · '+a.sessions+' sessions · '+a.prompts+' prompts · Open terminal'
+ b.append(el('span',a.name),stats);b.onclick=()=>select(a.id);return b
  }))
  const inChat=!p&&!adding&&workspace
  $('heading').textContent=p?.name||(adding?'Add account':inChat?(sessions.find(s=>s.id===session)?.title||'Workspace'):'Usage')
@@ -388,7 +392,9 @@ function pending(value){
  if(value)voice.sent()
  busy=value;renderFiles();listSessions();dashboard()
  for(const k of ['mode','clear','message','selfReview'])$(k).disabled=value
- $('build').textContent=value?'Stop':'Send ↑'
+ $('build').textContent=value?'■':'↑'
+ $('build').title=value?'Stop task':'Send message (Enter)'
+ $('build').setAttribute('aria-label',value?'Stop task':'Send message')
  if(value)$('hint').textContent='Task running…'
  else routing()
 }
@@ -403,7 +409,7 @@ function onChat(m){
   session=m.session;localStorage.setItem('activeChat',session);localStorage.setItem('project',m.cwd)
   $('change').textContent='New project';listSessions();render()
   $('project').value=m.cwd;$('project').disabled=true
-  resetFiles();bubble('You',m.data,'mine');$('message').value=''
+  resetFiles();bubble('You',m.data,'mine');$('message').value='';sizeDraft()
  }
  if(m.chat==='agent'){
   $('route').textContent=m.name+' · '+m.role
@@ -424,8 +430,12 @@ function listSessions(){
  const matches=sessions.filter(s=>(s.title+' '+s.cwd).toLowerCase().includes(query))
  $('recent').replaceChildren(...matches.map(s=>{
   const btn=el('button',(s.at?'◷ ':'')+s.title,s.id===session?'selected':'')
+  const sameDay=new Date(s.updated).toDateString()===new Date().toDateString()
+  const when=s.updated?new Date(s.updated).toLocaleString(undefined,sameDay?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric'}):''
+  btn.dataset.meta=[projectName(s.cwd||''),when].filter(Boolean).join(' · ')
+  if(s.id===session)btn.setAttribute('aria-current','page')
   btn.title=s.cwd;btn.disabled=busy
-  btn.onclick=()=>post('resume',{id:s.id})
+  btn.onclick=()=>{if(canLeaveDraft())post('resume',{id:s.id})}
   return btn
  }))
  if(!matches.length)$('recent').append(el('small',query?'No matching chats':'No chats yet'))
@@ -441,7 +451,7 @@ function restore(chat){
  else localStorage.removeItem('activeChat')
  $('thread').replaceChildren();$('thread').hidden=true
  $('welcome').hidden=$('starters').hidden=false
- $('message').value=''
+ $('message').value='';sizeDraft()
  $('project').disabled=!!chat.cwd
  $('project').value=chat.cwd||localStorage.getItem('project')||profiles[0]?.folder||''
  $('change').textContent=chat.cwd?'New project':'Change'
@@ -850,6 +860,8 @@ function voiceControls(field,allowMic){
  const button=(title,action)=>{
   const b=document.createElement('button')
   b.type='button';b.textContent=title;b.onclick=action
+  b.title=title
+  if(['Dictate','Speak replies','Voice mode'].includes(title))b.dataset.voice=title
   return b
  }
  const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
@@ -881,10 +893,11 @@ function voiceControls(field,allowMic){
   if(loop){end();return}
   if((!local&&!Recognition)||!allowMic)return sayStatus('Speech recognition unavailable. Try Chrome or device dictation.')
   if(send.disabled)return sayStatus('No agent ready. Select an available account or Auto before starting voice.')
+  if(document.hidden)return sayStatus('Bring this tab to the front to start voice mode.')
   if(!ready())return sayStatus('Choose an available agent and clear your draft and attachments first.')
   if(!window.confirm('Start hands-free voice? Each spoken turn sends automatically after a short pause. Agents can edit the selected project. '+(local?'English audio stays on this device. First use downloads a 46 MB speech model.':'Your browser may process audio online.')+' Use a quiet location. Escape ends voice mode.'))return
   stop();loop=true;quiet=0;consented=true
-  hands.textContent='End voice';hands.setAttribute('aria-pressed','true')
+  hands.title=hands.textContent='End voice';hands.setAttribute('aria-pressed','true')
   dictate.disabled=read.disabled=true
   listen()
  })
@@ -898,7 +911,7 @@ function voiceControls(field,allowMic){
  }
  function end(reason=''){
   loop=waiting=submitting=false;reply='';clearTimeout(timerId);stop()
-  hands.textContent='Voice mode';hands.setAttribute('aria-pressed','false')
+  hands.title=hands.textContent='Voice mode';hands.setAttribute('aria-pressed','false')
   dictate.disabled=read.disabled=false
   if(typeof reason==='string')sayStatus(reason)
  }
@@ -953,7 +966,7 @@ function voiceControls(field,allowMic){
   const r=active;active=null
   if(r)r.abort()
   if(speaking)synth.cancel()
-  speaking=false;interrupt.hidden=halt.hidden=true;dictate.textContent=label;sayStatus('')
+  speaking=false;interrupt.hidden=halt.hidden=true;dictate.title=dictate.textContent=label;sayStatus('')
  }
  function play(text){
   stop()
@@ -1010,7 +1023,7 @@ function voiceControls(field,allowMic){
    }
    r.onend=()=>{
     if(active!==r)return
-    meter.hidden=true;active=null;dictate.textContent=label
+    meter.hidden=true;active=null;dictate.title=dictate.textContent=label
     if(loop){
      if(r.cutoff)return end('22-second limit reached. Review the draft before sending.')
      if(result){quiet=0;submit()}
@@ -1020,17 +1033,37 @@ function voiceControls(field,allowMic){
     }
     sayStatus(result?'Review the draft before sending.':'No speech detected. Try again.');input.focus()
    }
-   dictate.textContent='Finish dictation';sayStatus('Listening…');r.start()
+   dictate.title=dictate.textContent='Finish dictation';sayStatus('Listening…');r.start()
   }catch{end(fallback)}
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden)end()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)end(loop?'Voice stopped when the tab was hidden. Start again to resume.':'')})
  window.addEventListener('pagehide',end)
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(loop||active||speaking))end()})
  return {stop:end,sent,done,running:()=>loop,reset(){end();auto=false;read.setAttribute('aria-pressed','false')},
-  answer(text){if(loop&&waiting){reply=text;return}if(auto&&!document.hidden)play(text)},
+  answer(text){if(loop&&waiting){reply=text;return}if(auto){if(document.hidden)sayStatus('Playback skipped while hidden. Use Read aloud.');else play(text)}},
   control(text){const b=button('Read aloud',()=>{end();play(text)});b.className='copyAction';return b}}
 }
 const voice=voiceControls('message',true)
+const compose=$('message')
+function sizeDraft(){
+ if(!compose.clientWidth)return
+ compose.style.height='auto'
+ compose.style.height=Math.max(30,compose.scrollHeight)+'px'
+}
+compose.addEventListener('input',sizeDraft)
+compose.addEventListener('focus',sizeDraft)
+window.addEventListener('resize',sizeDraft)
+const terminalShortcut=el('button','Terminal')
+terminalShortcut.title='Open the selected account’s native terminal for this project'
+terminalShortcut.onclick=()=>{
+ const team=route(profiles,$('mode').value)
+ if(team.length!==1||busy||backgroundId)return $('integrations').click()
+ const agent=team[0],folder=$('project').value.trim()
+ if(agent.active&&folder&&agent.folder!==folder)return notice('This terminal is running in a different folder. Open it from Accounts to review it.')
+ workspace=false;select(agent.id)
+ if(!agent.active&&folder)$('folder').value=folder
+}
+$('change').before(terminalShortcut)
 
 const chromeControl=el('button','Claude in Chrome')
 chromeControl.hidden=true
