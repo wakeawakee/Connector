@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.6.4** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.6.5** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -150,11 +150,13 @@ Use the sidebar button to hide or show navigation. Open **•••** beside a r
 
 ## Talk to an agent
 
+For more natural spoken replies, open **Voices** in the composer. Choose Heart, Emma or Michael, then **Save and preview**. The first preview downloads a verified [Kokoro English model](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) of about 92 MB. Playback runs on your CPU and can take a few seconds to start. The choice is saved in this browser. Select System voice to return to device speech. If neural playback fails, Connector tries your system voice.
+
 Use the localhost dashboard in a current desktop browser on macOS, Windows or Linux. Start with **Dictate**. Confirm the first-use download and wait for **Listening**. Allow microphone access for this site and the browser in system privacy settings. Speak English, pause for about a second, and check the draft before pressing **Send**. Keep turns under 22 seconds. Longer recordings stop with a draft for review.
 
 - Modern browsers with AudioWorklet and microphone access use [Sherpa ONNX](https://github.com/k2-fsa/sherpa-onnx) and a [46 MB English model](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small). The first use downloads and verifies the model from Hugging Face. Audio stays in memory on the local computer. Only submitted text goes to the selected agent. Transcription can make mistakes.
 - If the browser lacks local capture support, it may offer browser dictation with a separate warning about online processing. Device dictation is another option.
-- If there is no local playback voice, hands-free input still works with text replies. Install a system speech voice and restart the browser to try spoken replies. On Linux, check Speech Dispatcher and a compatible speech engine. If the microphone is blocked, check the site permission for the exact localhost address and OS privacy settings.
+- If there is no local playback voice and neural playback is unavailable, hands-free input still works with text replies. Install a system speech voice and restart the browser to try spoken replies. On Linux, check Speech Dispatcher and a compatible speech engine. If the microphone is blocked, check the site permission for the exact localhost address and OS privacy settings.
 
 Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. Local hands-free mode stays ready through silence. Pause for about 2.6 seconds to finish a turn. After a two-second review window, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
 

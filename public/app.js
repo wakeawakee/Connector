@@ -824,12 +824,12 @@ function renderAnswer(body,text){
 
 let voiceSeq=0
 const requests=new Map()
-function requestSpeech(data){
+function requestSpeech(data,voiceName){
  return new Promise((resolve,reject)=>{
   const id=++voiceSeq
   const timer=setTimeout(()=>{requests.delete(id);reject(Error('Voice timed out. Retry.'))},180000)
   requests.set(id,m=>{clearTimeout(timer);m.error?reject(Error(m.error)):resolve(m.text)})
-  post('speech',{id,data})
+  post(voiceName?'narrate':'speech',{id,data,kind:voiceName})
  })
 }
 function localRecognizer(report,level,handsFree){
@@ -930,14 +930,37 @@ function voiceControls(field,allowMic){
  const dictate=button(label,listen)
  const read=button('Speak replies',()=>{
   if(auto){auto=false;stop()}
-  else if(localVoice()){auto=true;sayStatus('New replies will play aloud.')}
+  else if(natural()||localVoice()){unlock();auto=true;sayStatus('New replies will play aloud.')}
   else return unavailable()
   read.setAttribute('aria-pressed',String(auto))
  })
  read.setAttribute('aria-pressed','false')
+ let speaker=localStorage.getItem('speaker')||'system',audioContext,playing
+ const natural=()=>speaker!=='system'&&!!window.AudioContext
+ function unlock(){
+  if(!natural())return
+  audioContext??=new AudioContext()
+  audioContext.resume().catch(()=>{})
+ }
+ const settings=button('Voices',()=>{
+  if(loop||active)return sayStatus('End voice before changing playback.')
+  end()
+  const d=workspaceDialog('Reply voice','Neural English voices run locally. The first preview downloads a verified 92 MB model from Hugging Face. No chat or audio is uploaded for playback.')
+  const select=document.createElement('select')
+  select.setAttribute('aria-label','Reply voice')
+  for(const [key,name] of [['af_heart','Heart · US'],['bf_emma','Emma · UK'],['am_michael','Michael · US'],['system','System voice']]){
+   select.add(new Option(name,key))
+  }
+  select.value=speaker
+  const preview=button('Save and preview',()=>{
+   speaker=select.value;localStorage.setItem('speaker',speaker)
+   d.close();unlock();play('Hey, good to hear from you. Take your time. We can pick up right where we left off.')
+  })
+  d.append(select,preview)
+ })
  const halt=button('Stop audio',()=>end())
  halt.hidden=true
- bar.append(dictate,read,halt,meter,status)
+ bar.append(dictate,read,settings,halt,meter,status)
  input.after(bar)
  let loop=false,waiting=false,reply='',timerId,submitting=false,quiet=0
  const send=$(field==='text'?'send':'build')
@@ -948,7 +971,7 @@ function voiceControls(field,allowMic){
   if(document.hidden)return sayStatus('Bring this tab to the front to start voice mode.')
   if(!ready())return sayStatus('Choose an available agent and clear your draft and attachments first.')
   if(!window.confirm('Start hands-free voice? The mic stays available through silence until you press Escape, end voice or hide this tab. Each spoken turn sends automatically after a short pause. Agents can edit the selected project. '+(local?'English audio stays on this device. First use downloads a 46 MB speech model.':'Your browser may process audio online.')+' Use a quiet location. Escape ends voice mode.'))return
-  stop();loop=true;quiet=0;consented=true
+  unlock();stop();loop=true;quiet=0;consented=true
   hands.title=hands.textContent='End voice';hands.setAttribute('aria-pressed','true')
   dictate.disabled=read.disabled=true
   listen()
@@ -970,12 +993,14 @@ function voiceControls(field,allowMic){
  function resume(){
   if(!loop)return
   if(!ready())return end('Voice paused. Check the draft and account selection.')
-  sayStatus(localVoice()?'Ready for your next turn…':'Text replies only · no local playback voice')
+  sayStatus(natural()||localVoice()?'Ready for your next turn…':'Text replies only · no local playback voice')
   timerId=setTimeout(()=>{if(loop&&ready())listen();else end()},450)
  }
  function submit(){
   const draft=input.value
-  if(!draft.trim())return resume()
+  if(!draft.trim()||/^(?:m{2,}|u+h+|u+m+|h+m+)[.,!?]*$/i.test(draft.trim())){
+   input.value='';return resume()
+  }
   if(/^(end voice|stop listening|end voice mode)[.!?]?$/i.test(draft.trim())){
    input.value='';return end('Voice mode ended.')
   }
@@ -1017,13 +1042,16 @@ function voiceControls(field,allowMic){
   meter.hidden=true;meter.value=0
   const r=active;active=null
   if(r)r.abort()
-  if(speaking)synth.cancel()
+  if(playing){playing.onended=null;playing.stop();playing=null}
+  if(speaking)synth?.cancel()
   speaking=false;interrupt.hidden=halt.hidden=true;dictate.title=dictate.textContent=label;sayStatus('')
  }
- function play(text){
+ function play(text,systemOnly=false){
   stop()
+  const neural=natural()&&!systemOnly
+  if(neural)unlock()
   const voice=localVoice()
-  if(!voice){
+  if(!voice&&!neural){
    if(loop){sayStatus('Text reply only · no local voice installed');return resume()}
    end();return unavailable()
   }
@@ -1033,6 +1061,25 @@ function voiceControls(field,allowMic){
   function next(){
    if(id!==serial)return
    if(!parts.length){stop();return resume()}
+   if(neural){
+    speaking=true;interrupt.hidden=!loop;halt.hidden=loop;sayStatus('Preparing local voice…')
+    const chunk=parts.shift()
+    requestSpeech(chunk,speaker).then(async data=>{
+     if(id!==serial)return
+     const buffer=await audioContext.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer)
+     if(id!==serial)return
+     if(audioContext.state!=='running')throw Error('Audio suspended')
+     const source=audioContext.createBufferSource()
+     source.buffer=buffer;source.connect(audioContext.destination)
+     source.onended=()=>{if(id===serial){playing=null;next()}}
+     source.start();playing=source;sayStatus('Speaking…')
+    }).catch(()=>{
+     if(id!==serial)return
+     notice('Neural playback unavailable. Using the system voice.')
+     play([chunk,...parts].join(''),true)
+    })
+    return
+   }
    const phrase=new SpeechSynthesisUtterance(parts.shift())
    phrase.voice=voice;phrase.lang=voice.lang
    phrase.onend=next

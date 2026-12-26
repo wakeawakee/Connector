@@ -1,6 +1,6 @@
 {
   "name": "connector-personal",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "description": "A local workspace for Codex and Claude Code with separate subscription profiles.",
   "main": "personal.mjs",
   "scripts": {
@@ -15,6 +15,7 @@
     "@openai/codex": "0.180.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "kokoro-js": "1.2.1",
     "node-pty": "npm:@lydell/node-pty@1.2.0-beta.19",
     "pdfjs-dist": "6.5.438",
     "sherpa-onnx-node": "2.0.4",
@@ -31,6 +32,7 @@
     "update.mjs",
     "profiles.mjs",
     "speech.mjs",
+    "narration.mjs",
     "public/mic.js",
     "public/app.js",
     "public/index.html",

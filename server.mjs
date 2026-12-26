@@ -1,3 +1,4 @@
+import {narrator} from './narration.mjs'
 import {speechHandler} from './speech.mjs'
 import {pickFolder} from './folder-picker.mjs'
 import {planResume,duePlan} from './scheduler.mjs'
@@ -37,6 +38,7 @@ function save(){
  fs.renameSync(db+'.tmp',db)
 }
 const speech=speechHandler(root)
+const narrate=narrator(root)
 const assets={'/mic.js':'public/mic.js','/pdf.mjs':'node_modules/pdfjs-dist/build/pdf.min.mjs','/pdf.worker.mjs':'node_modules/pdfjs-dist/build/pdf.worker.min.mjs','/router.mjs':'public/router.mjs','/':'public/index.html','/app.js':'public/app.js','/style.css':'public/style.css','/term.js':'node_modules/@xterm/xterm/lib/xterm.js','/fit.js':'node_modules/@xterm/addon-fit/lib/addon-fit.js','/term.css':'node_modules/@xterm/xterm/css/xterm.css'}
 const server=http.createServer((req,res)=>{
  const file=Object.hasOwn(assets,req.url)&&assets[req.url]
@@ -254,6 +256,9 @@ ws.on('connection',c=>{
  c.on('message',raw=>{
  try{
  const {op,id,kind,chrome,folder,data,cols,rows,mode,ids,verify,images}=JSON.parse(raw)
+ if(op==='narrate'&&Number.isSafeInteger(id)){
+  return narrate(data,kind).then(text=>send(c,{speech:id,text})).catch(()=>send(c,{speech:id,error:'Local voice unavailable'}))
+ }
  if(op==='speech'&&Number.isSafeInteger(id)){
   return speech(data).then(text=>send(c,{speech:id,text})).catch(e=>send(c,{speech:id,error:e.message}))
  }
