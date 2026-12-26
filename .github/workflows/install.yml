@@ -4,13 +4,18 @@ on:
     branches: [main]
     paths: ['*.mjs', 'package*.json', 'install.*', 'public/**', '.github/workflows/install.yml']
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Test on Apple Silicon instead of Intel macOS
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   smoke:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, "${{ inputs.apple_silicon && 'macos-latest' || 'macos-15-intel' }}"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -39,7 +44,9 @@ jobs:
                   if proc.poll() is not None: raise RuntimeError('Installer stopped early')
                   try:
                       with urllib.request.urlopen('http://127.0.0.1:4327/',timeout=2) as page:
-                          assert b'Connector Personal' in page.read()
+                          html = page.read()
+                          for marker in [b'Connector Personal', b'id="reportActivity"', b'id="accounts"', b'id="message"']:
+                              if marker not in html: raise RuntimeError('Missing dashboard element '+str(marker))
                       break
                   except OSError: time.sleep(1)
               else: raise TimeoutError('No dashboard')
@@ -49,6 +56,20 @@ jobs:
               sp.run([node,'--input-type=module','-e',"""
                 import pty from 'node-pty'
                 import {executable} from './runtime.mjs'
+                import WebSocket from 'ws'
+                import assert from 'node:assert/strict'
+                const origin='http://127.0.0.1:4327'
+                await new Promise((resolve,reject)=>{
+                  const client=new WebSocket('ws://127.0.0.1:4327/session',{origin})
+                  client.on('error',reject)
+                  client.on('message',raw=>{
+                    const data=JSON.parse(raw)
+                    if(!('reporting' in data))return
+                    assert.equal(data.reporting,false)
+                    client.close()
+                    resolve()
+                  })
+                })
                 for(const k of ['codex','claude']){
                   await new Promise((resolve,reject)=>{
                     const p=pty.spawn(executable(k),['--version'],{cwd:process.cwd(),env:process.env})
