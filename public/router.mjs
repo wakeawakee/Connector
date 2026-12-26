@@ -1,6 +1,9 @@
 export function route(profiles,mode,now=Date.now()){
+ const pinned=typeof mode==='string'&&mode.startsWith('profile:')
+ if(!pinned&&!['auto','team','codex','claude'].includes(mode))return []
  const choices=[]
  for(const p of profiles){
+  if(pinned&&mode!=='profile:'+p.id)continue
   const q=p.quota
   if(!['Connected','Snapshot','Awaiting response'].includes(q?.state))continue
   if(['codex','claude'].includes(mode)&&mode!==p.kind)continue

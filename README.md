@@ -1,94 +1,156 @@
 # Connector Personal
 
-**One local workspace for Codex and Claude Code.** Bring an existing Git repository, connect your own subscriptions, and keep the conversation going when you switch providers.
+**One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
-[Quick start](#quick-start) · [Connect accounts](#connect-accounts) · [First project](#first-project) · [Everyday commands](#everyday-commands) · [Troubleshooting](#troubleshooting)
+[Install](#install-in-one-command) · [Connect accounts](#connect-your-accounts) · [Try a project](#your-first-project) · [Switch profiles](#switch-without-starting-over) · [Privacy](#where-your-data-goes) · [Troubleshooting](#troubleshooting)
 
-| Workspace | What you can do |
-| --- | --- |
-| Chat | Build, debug, and review files in a folder on your computer. |
-| Profiles | Keep up to 10 Codex and 10 Claude Code profiles separate. |
-| Usage | Compare remaining capacity and reset times where the provider reports them. |
-| Appearance | Switch between black and white themes. Blue identifies Codex and orange identifies Claude. |
+[![Illustrated walkthrough of installation, sign-in, usage, and a shared project](docs/overview.gif)](https://github.com/wakeawakee/Connector/raw/refs/heads/main/docs/overview.mp4)
 
-## Quick start
+**[Watch or download the 42-second walkthrough](https://github.com/wakeawakee/Connector/raw/refs/heads/main/docs/overview.mp4)** · Silent, captioned illustration using sample accounts and example responses.
 
-**Before installing** you need [Node.js 24 or newer with npm](https://nodejs.org/en/download) and at least one official CLI. See [Codex CLI](https://developers.openai.com/codex/cli/) or [Claude Code](https://code.claude.com/docs/en/setup). Use an account with subscription access to the CLI. Connector uses the provider’s sign-in flow and does not ask for an API key.
+## Why use Connector?
 
-Tested on Apple Silicon macOS. Linux requires Python, make, and a C++ compiler for the terminal dependency. Linux and WSL2 are unverified. Native Windows is unsupported.
+You can start with one subscription and add more later. Check usage before sending a prompt, switch between providers for a second opinion, or let Auto choose an available profile. Each chat stays attached to one project directory. Your files remain in that directory as agents change.
 
-### Install and launch in one command
+## Install in one command
 
-With Git installed, run this in Terminal from a folder where you want to keep the source code. It creates a new `Connector` directory.
+Choose your operating system. Paste **one line** into a regular terminal and press Enter. No repository clone, manual extraction, global npm install, or administrator prompt is required.
+
+### macOS and Linux
+
+Open **Terminal** and run the following command.
 
 ```sh
-git clone --depth 1 https://github.com/wakeawakee/Connector.git && node Connector/install.mjs --start
+curl -fsSL https://raw.githubusercontent.com/wakeawakee/Connector/main/install.sh | sh
 ```
 
-When **Connector is ready** appears, click the local URL. On macOS, try **⌘ + click**. If your terminal does not support links, copy the URL into your browser.
+For x64 or ARM64 Macs and modern glibc Linux systems with curl, tar, and sha256sum or shasum. Minimal distributions may need these tools first.
 
-> **Prefer a ZIP?** Choose **Code → Download ZIP** on GitHub. Extract it, open a terminal inside the extracted folder, and run `node install.mjs --start`.
+### Windows
 
-Open **[http://127.0.0.1:4327](http://127.0.0.1:4327)** in one browser tab. Keep the terminal and tab open while working. The installer uses the locked npm dependencies and refuses to overwrite an existing installation.
+Open **Windows PowerShell** or **PowerShell** on 64-bit Windows 10 or 11. Use a normal user window.
 
-## Connect accounts
+```powershell
+Invoke-RestMethod https://raw.githubusercontent.com/wakeawakee/Connector/main/install.ps1 | Invoke-Expression
+```
+
+These commands execute code from this repository. Review the [shell installer](install.sh) or [PowerShell installer](install.ps1) before running it. The first run downloads Connector, a private checksum-verified Node.js runtime with npm, the official provider CLIs, and locked dependencies including a prebuilt terminal module. Allow several minutes and enough disk space for the downloads.
+
+### Open the dashboard
+
+Wait for this message.
+
+```text
+Connector is ready. Open your local dashboard.
+http://127.0.0.1:4327
+Keep this terminal open. Press Ctrl+C to stop.
+```
+
+Click **[http://127.0.0.1:4327](http://127.0.0.1:4327)** on the same computer. Some terminals require Ctrl+click or ⌘+click. You can also paste the URL into a browser. Use one dashboard tab.
+
+**Restart** by running the same installation command again. It launches the existing installation and preserves your data. It does not update an older installation. To restart without fetching the installer, use the local commands below.
+
+<details>
+<summary>Local launch and login diagnostics</summary>
+
+**macOS / Linux**
+
+```sh
+"$HOME/.connector-node-v24.24.0/bin/node" "$HOME/.connector-personal-app/personal.mjs"
+```
+
+**Windows PowerShell**
+
+```powershell
+& "$HOME\.connector-node-v24.24.0\node.exe" "$HOME\.connector-personal-app\personal.mjs"
+```
+
+For a login check, substitute `profiles.mjs` for `personal.mjs` in the launch command and append `status`. For interactive sign-in, append `login "Codex 1"` or `login "Claude 1"` instead. Create the profile in Usage first.
+
+</details>
+
+## Connect your accounts
 
 1. Open **Usage → Add account** and choose **Codex** or **Claude Code**.
-2. Click **Sign in** on the new card. Complete authorization on the provider’s page using your own account.
-3. Return to **Usage** and click **Refresh**. Finish one sign-in before starting another.
-4. For a second subscription, add another profile and choose the other account in the browser. Signing in twice to one subscription does not increase its limits.
+2. A new profile starts sign-in immediately. To retry a signed-out profile, choose **Sign in** on its card. Complete the official provider flow in your browser. You need a subscription or account eligible for that provider's CLI. Connector does not ask for an API key.
+3. Return to **Usage → Refresh**. Finish one sign-in before starting another.
+4. To add another account, repeat the process. Check the account chooser carefully if the browser remembers your previous login.
 
-**Reading the meters** • Green means more than 35% remains, amber means 16–35%, and red means 15% or less. The workspace bar shows the lowest remaining percentage across unexpired windows. Open Usage for individual windows and reset times in your local time zone.
+You can create **10 Codex and 10 Claude profiles**. Duplicate logins to the same subscription share its limits. Use accounts you are authorized to operate and follow each provider's terms.
 
-Codex limits refresh periodically. Claude may show a snapshot after an interactive terminal response on supported plans. Pending usage means the reading is unavailable, even when login succeeded.
+### Read the usage dashboard
 
-## First project
+Blue identifies Codex and orange identifies Claude. The workspace meter shows the lowest remaining percentage across unexpired windows. Open **Usage** for individual windows, last readings, and reset times in your time zone.
 
-Open a terminal in your trusted repository and run `pwd`. Copy the full path into **Workspace → Project**. Check the path carefully because a missing directory may be created. Choose **Auto** and try this first prompt.
-
-> Read the README and inspect the project structure. Explain how to run the app and tests. Leave the files unchanged.
-
-Press **Enter** to send or **Shift + Enter** for a new line. Continue in this chat to keep its project and recent context. Use **New chat** before changing folders. Check changes with `git status` and `git diff` before committing.
-
-| Mode | Behavior |
+| Meter | Meaning |
 | --- | --- |
-| Auto | Prefers the highest remaining capacity among recent readings. Unknown readings rank below fresh ones. |
-| Auto · Codex only / Claude only | Restricts selection to the chosen provider. |
-| Team | A builder works first, then another profile reviews the result with read-only tools. Both calls use subscription capacity. |
+| Green | More than 35% remains |
+| Amber | More than 15% and up to 35% remains |
+| Red | 15% or less remains |
+| Usage pending | No reading is available. Sign-in can still be valid. |
 
-Connector can retry another eligible account when a recognized usage limit occurs before work starts. If work may have begun, inspect the repository before retrying. Terminal sessions have separate history.
+Codex limits refresh periodically. Claude may report a snapshot after an interactive terminal response. Windows does not currently collect automatic Claude snapshots. Try **Check usage** in a signed-in Claude terminal. Refresh reads the last available snapshot.
 
-## Everyday commands
+## Your first project
 
-Restart the installed dashboard from any directory.
+1. Choose **Workspace → New chat**. Paste the full path to a trusted project into **Project**. Examples include `~/Projects/storefront` and `C:\Projects\storefront`. A missing directory can be created. Check the spelling before sending.
+2. Choose an account or **Auto** in the menu beside **Send**. For your first request, try the following.
 
-```sh
-node "$HOME/.connector-personal-app/personal.mjs"
-```
+   > Inspect this repository and explain how to run its tests. Leave the files unchanged.
 
-Check existing logins or start an interactive login for a profile you already added.
+3. Press **Enter** to send or **Shift+Enter** for a line break. Continue in the same chat.
 
-```sh
-node "$HOME/.connector-personal-app/profiles.mjs" status
-node "$HOME/.connector-personal-app/profiles.mjs" login "Codex 1"
-```
+   > Add one regression test for the behavior we just discussed. Show what changed and which checks you ran.
 
-Stop the server with **Ctrl + C** after tasks finish. Closing the dashboard tab stops active tasks and terminals.
+4. Inspect the changes in your editor. If Git is available, run `git status` and `git diff`. Commit only the changes you want.
 
-## Privacy and access
+## Attach a document or screenshot
 
-- The dashboard listens on loopback. Use it on a trusted computer. Anyone with access to the dashboard can operate local tools. Do not expose it through a tunnel or port forwarding.
-- Model requests go to the selected provider. Auto and Team can send relevant files and chat context to either provider. Context includes up to 4,000 characters of the first request and up to 20,000 characters of subsequent conversation. Long chats can lose older details.
-- The app lives in `~/.connector-personal-app`. Profiles and chats live in `~/.connector-personal`. Keep that directory, sign-in links, and authorization codes private.
-- Each person installs their own copy and signs in independently. This edition has no hosted accounts or guest access.
+Click **Attach**, drop files on the composer, or paste a screenshot. Review the filenames and click **×** to remove anything you did not intend to send. Add a question before choosing **Send**.
+
+> Compare the attached product brief with this repository. List missing requirements and cite the relevant PDF pages and source files.
+
+| Format | Limits and behavior |
+| --- | --- |
+| Text PDF | Up to 100 pages and 10 MB per file. Text is extracted in your browser. For scans or diagrams, use OCR or attach a screenshot. |
+| UTF-8 text, code, JSON, CSV, Markdown | Up to 45,000 extracted characters across five files. The whole prompt including encoded file text must fit 50,000 characters. |
+| PNG or JPEG | Up to 480 KB total. The image is available for this request only. Attach it again if the next agent needs the original. |
+
+Text attachments become part of saved chat history and can reach later agents. Images are sent to the selected provider. Codex receives a temporary image file that Connector removes when the CLI call finishes. Review sensitive data before sending. Do not attach secrets or credentials.
+
+## Switch without starting over
+
+If Codex 1 runs out, wait for the task to finish or stop it. In the same chat, open the agent menu, choose **Codex 2**, and send the next message. This also works from Claude 1 to Claude 2, or across providers. If a task stopped halfway, ask the next agent to inspect existing changes before continuing.
+
+| Choice | What happens |
+| --- | --- |
+| Named profile | Pins the next request to that account. Unavailable profiles cannot receive new requests. |
+| Auto | Ranks eligible profiles using the lowest remaining percentage in recent readings. Unknown or stale readings rank below fresh ones. |
+| Codex only / Claude only | Restricts automatic selection to that provider. |
+| Team | A builder works first. A second account reviews with read-only tools. |
+| Self-review · +1 | Adds one read-only request to the builder's account to check the answer and identify mistakes or unsupported claims. Team already includes review. |
+
+Automatic retry is limited to recognized quota errors **before work begins**. A pinned account never silently changes. Every extra review uses subscription capacity. Review improves the opportunity to catch errors, but cannot guarantee correctness.
+
+### What carries over?
+
+Connector keeps the full saved chat locally and sends a bounded excerpt to each new CLI turn. Long chats are shortened automatically using the first request, selected earlier user requests and recent messages. Older details can drop out. Keep important decisions in a project file and ask the agent to read it. Provider-internal reasoning, terminal scrollback and hidden session state do not transfer.
+
+## Where your data goes
+
+- **Local:** The dashboard listens on loopback. App files live in `~/.connector-personal-app`, the private runtime in `~/.connector-node-v24.24.0`, and profiles and chats in `~/.connector-personal`. On Windows, `~` means your user folder.
+- **Provider:** Prompts, selected history and relevant repository content can reach the selected provider. Auto and Team may use both providers. Keep sensitive material out of projects and prompts unless sharing it is authorized.
+- **Access:** Use a trusted device. Anyone able to operate the dashboard can run local tools. Do not expose the port through a public tunnel. Never share profile directories, login URLs or authorization codes. Each person should install a separate copy.
 
 ## Troubleshooting
 
-| Symptom | What to check |
+| Problem | Try this |
 | --- | --- |
-| Command not found | Run `node -v`, `npm -v`, and either `codex --version` or `claude --version`. Restart Terminal after installing missing tools. |
-| Already installed | Use the restart command above. Your existing installation is preserved. |
-| Dashboard disconnected | Check that the server is running and close duplicate tabs. Reopen the local link. |
-| Wrong account offered | Use the provider’s account chooser before approving. Verify the intended profile in Usage. |
-| Claude usage pending | Open the signed-in Claude terminal, try **Check usage**, and refresh Usage. A percentage may still be unavailable. |
-| No available account | Check sign-in status, selected provider, and reset times. Team requires two eligible profiles. |
+| Download or checksum error | Check your connection, available storage and access to GitHub, nodejs.org and the npm registry. Retry the installer. Do not bypass verification. |
+| Dashboard disconnected | Close duplicate tabs, check the server terminal and reopen the local link. |
+| Port already in use | Check whether Connector is already running in another terminal. |
+| Wrong account appears | Confirm the account on the provider page before approving the login. |
+| No available account | Check sign-in, quota windows, your pinned selection and provider filters. Team needs two eligible accounts. |
+| A task stopped unexpectedly | Inspect your working tree for partial changes before retrying. Closing the dashboard tab stops running tasks. |
+
+[Desktop installation checks](https://github.com/wakeawakee/Connector/actions/workflows/install.yml) test startup and CLI version commands without signing into personal accounts.

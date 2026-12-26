@@ -136,3 +136,18 @@ button:active:not(:disabled){transform:scale(.98)}
 #starters button:nth-child(2) svg{color:var(--good)}
 #starters button:nth-child(3) svg{color:var(--orange)}
 :root[data-theme] #stop{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+
+#reviewOption:not([hidden]){display:flex;align-items:center;gap:5px;letter-spacing:0;font-size:12px;font-weight:500;color:inherit;cursor:pointer;margin-left:auto}
+#selfReview{width:15px;height:15px;margin:0;cursor:pointer}
+#chat .row:has(#mode){flex-wrap:wrap}
+@media(max-width:640px){#reviewOption{order:3;width:100%}#mode{min-width:0;flex:1}}
+
+#fileList:not(:empty){display:flex;gap:6px;flex-wrap:wrap;padding:4px}
+#fileList button,#attach{font-size:12px;padding:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fileList button{color:var(--blue)}
+#workspace #chat .row{gap:8px}
+#mode{min-width:0;flex:1}
+@media(max-width:520px){#chat #mode{order:2;flex-basis:100%;max-width:100%}#build{margin-left:auto}}
+
+#thread .attachment{padding-top:8px}
+#thread .attachment pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:15rem;overflow:auto;font-size:13px}

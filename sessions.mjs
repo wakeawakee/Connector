@@ -28,8 +28,24 @@ export function library(root){
   }
  }
 }
+// Compact only the provider input. Keep complete messages in local history.
 export function contextFor(chat){
- const lines=chat.messages.filter(m=>!m.failed).map(m=>m.name+': '+m.text)
- if(!lines.length)return ''
- return [lines[0].slice(0,4000),lines.slice(1).join('\n').slice(-20000)].join('\n')
+ const messages=chat.messages.filter(m=>!m.failed)
+ if(!messages.length)return ''
+ const line=m=>m.name+': '+m.text
+ const clip=(s,n)=>s.length<=n?s:s.slice(0,n-401)+' … '+s.slice(-398)
+ const recent=[],earlier=[]
+ let left=16000,full=false
+ for(let i=messages.length-1;i>0;i--){
+  const m=messages[i],text=line(m)
+  if(!full&&text.length+1<=left){
+   recent.unshift(text);left-=text.length+1
+  }else if(!full&&left>800){
+   recent.unshift(clip(text,left-1));full=true
+  }else{
+   full=true
+   if(m.name==='You'&&earlier.length<6)earlier.unshift(clip(text,620))
+  }
+ }
+ return [clip(line(messages[0]),4000),full?'[Compacted history. Earlier user requests may be incomplete or superseded.]':'',...earlier,...recent].filter(Boolean).join('\n')
 }
