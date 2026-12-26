@@ -39,7 +39,7 @@ try{
  execFileSync(process.execPath,['-e',"require('node-pty')"],{cwd:work})
  if(fs.existsSync(target))throw Error('Destination already exists.')
  fs.renameSync(work,target)
- if(!process.argv.includes('--start'))console.log('Installed locally. Start with node "$HOME/.connector-personal-app/personal.mjs"')
+ if(!process.argv.includes('--start'))console.log('Installed locally. Run the setup command again to start Connector.')
  if(!process.argv.includes('--start'))console.log('Open http://127.0.0.1:4327 after starting the app.')
 }finally{
  if(fs.existsSync(work))fs.rmSync(work,{recursive:true,force:true})

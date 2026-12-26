@@ -48,4 +48,4 @@ async function main(){
  if(status(p)!==0)throw Error('Login not verified. Check the selected profile.')
  console.log('Return to Usage and refresh. Keep any provider codes private.')
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exitCode=1})
+if(process.argv[1]&&fs.realpathSync(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exitCode=1})

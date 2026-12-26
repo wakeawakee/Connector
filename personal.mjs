@@ -13,7 +13,7 @@ export function personalSettings(home){
  }
  return {CONNECTOR_SHARE:'0',CONNECTOR_PORT:'4327',CONNECTOR_HOME:root}
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&fs.realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
  Object.assign(process.env,personalSettings(os.homedir()))
  delete process.env.CONNECTOR_PAGES_ORIGIN
  process.env.PATH=[path.dirname(process.execPath),process.env.PATH].join(path.delimiter)
