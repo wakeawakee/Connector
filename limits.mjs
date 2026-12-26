@@ -59,6 +59,8 @@ export async function checkClaude(home){
  const file=path.join(home,'connector-limits.json')
  if(!fs.existsSync(file))return {state:'Awaiting response'}
  const {windows,at}=JSON.parse(fs.readFileSync(file))
+ if(!Number.isFinite(at)||at>Date.now()||!Array.isArray(windows)||!windows.length||
+  windows.some(w=>!Number.isFinite(w?.left)||w.left<0||w.left>100))return {state:'Awaiting response'}
  return {state:'Snapshot',windows,at}
 }
 

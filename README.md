@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.5.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.5.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -143,6 +143,11 @@ In the chat composer, choose **Dictate**, allow speech recognition if you want i
 Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. After a two-second pause, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
 
 ## Projects and sessions
+
+Choose **Projects → Open local repository…** and pick an existing folder. On Linux, the dialog uses Zenity or KDialog. You can also paste the path. Choose **New session** beside the folder, select a profile, and send a message to save the session. Reopen that chat to continue in the same folder. Switching profiles keeps the folder and bounded chat history. Agents can edit files in place.
+
+For Codex browser tasks, open **Plugins & tools → Open Codex for browser tools**. Check `/mcp` for a connected browser server or use `/plugins` to configure a trusted integration. The button opens a native terminal. It does not install browser software or grant site access. For lower usage, keep Self-review off and use a single builder. Browser observations and prior chat context can consume tokens.
+
 
 **Rename** a project in Projects to change its label in this browser. The folder stays in place. Rename chat saves the new title locally.
 

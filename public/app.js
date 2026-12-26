@@ -90,6 +90,16 @@ socket.onmessage=e=>{
   notice(m.exitCode?'Sign-in ended. Checking profile status…':'Waiting for the provider to confirm this profile…')
   return
  }
+ if('pickedFolder' in m){
+  const picker=folderChoice
+  folderChoice=null
+  if(picker?.isConnected){
+   picker.disabled=false
+   if(m.pickedFolder)picker.acceptPath(m.pickedFolder)
+   if(m.error)picker.error(m.error)
+  }
+  return
+ }
  if(m.scheduleNotice)notice(m.scheduleNotice)
  if('scheduledId' in m){
   backgroundId=m.scheduledId
@@ -183,6 +193,9 @@ function el(tag,text,cls){
  return node
 }
 function date(ms){return new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+function freshQuota(q){
+ return q.state==='Connected'&&Number.isFinite(q.at)&&q.at<=Date.now()&&Date.now()-q.at<180000
+}
 function capacityTone(left){return left<=15?'critical':left<=35?'warning':'ready'}
 function profileStyle(node,a){
  node.dataset.provider=a.kind
@@ -219,8 +232,11 @@ function dashboard(){
  profileStyle(card,a)
  card.append(top)
  if(a.loginMessage)card.append(el('small',a.loginMessage))
- if(q.windows?.length){
- card.append(...q.windows.map(quotaRow),el('small','Last reading · '+date(q.at)))
+ if(q.windows?.length&&freshQuota(q)){
+ card.append(...q.windows.map(quotaRow),el('small','Provider reading · '+date(q.at)))
+ }else if(q.windows?.length){
+ card.append(el('p',q.state==='Snapshot'?'Saved snapshot · not live':'Reading unavailable or stale · refresh usage'))
+ if(q.state==='Snapshot'&&q.at)card.append(el('small',date(q.at)+' · '+q.windows.map(w=>(w.minutes===300?'5h':w.minutes===10080?'7d':'Limit')+' was '+w.left+'% left').join(' · ')))
  }else{
  const blank=el('div','','blank')
  const login=['Sign in','Check login method'].includes(q.state)
@@ -267,16 +283,16 @@ function balances(){
  const now=Date.now()
  $('balances').replaceChildren(...profiles.map(a=>{
   const q=a.quota||{}
-  const rows=(q.windows||[]).map(w=>{
+  const rows=(freshQuota(q)?q.windows||[]:[]).map(w=>{
    const label=w.minutes===300?'5h':w.minutes===10080?'7d':w.minutes===0?'Spend':w.minutes?w.minutes+'m':'Limit'
    return label+' '+(w.reset&&w.reset<=now?'expired':w.left+'% left')
   })
-  const status=q.state==='Check failed'?'Check failed':rows.join(' · ')||(q.state==='Sign in'?'Sign in':q.state==='Limit reached'?'Limit reached':q.busy?'Checking…':'No quota data')
+  const status=q.state==='Snapshot'?'Snapshot only':q.state==='Check failed'?'Check failed':rows.join(' · ')||(q.state==='Sign in'?'Sign in':q.state==='Limit reached'?'Limit reached':q.busy?'Checking…':'No quota data')
   const b=el('button','')
   profileStyle(b,a)
   b.dataset.profile=a.id
   b.append(el('b',a.name),el('small',q.state==='Awaiting response'?'Signed in · Usage pending':status))
-  const live=(q.windows||[]).filter(w=>!w.reset||w.reset>now)
+  const live=(freshQuota(q)?q.windows||[]:[]).filter(w=>!w.reset||w.reset>now)
   if(live.length){
    const meter=el('span','','capacity')
    const left=Math.min(...live.map(w=>w.left))
@@ -934,6 +950,7 @@ function savedFolders(){
   return Array.isArray(stored)?stored.filter(f=>typeof f==='string'&&f):[]
  }catch{return []}
 }
+let folderChoice=null
 $('projects').onclick=()=>{
  const d=workspaceDialog('Projects','Start a separate chat in the same folder or pick up a saved conversation. Chats have separate histories and share files.')
  const form=el('form','','projectEntry'),field=el('input',''),add=el('button','Add project','primary')
@@ -941,7 +958,18 @@ $('projects').onclick=()=>{
  field.setAttribute('aria-label','Project folder path')
  const hint=el('small','Folders are used on this computer. A missing folder may be created when you send a task.')
  const list=el('div','','folderList')
- form.append(field,add);d.append(form,hint,list)
+ const browse=el('button','Open local repository…')
+ browse.onclick=()=>{
+  if(folderChoice)return
+  folderChoice=browse;browse.disabled=true;post('pickFolder')
+ }
+ browse.error=text=>hint.textContent=text
+ browse.acceptPath=folder=>{
+  field.value=folder
+  form.requestSubmit()
+  hint.textContent='Selected '+folder+' · Choose New session or reopen a chat below.'
+ }
+ d.append(browse);form.append(field,add);d.append(form,hint,list)
  function draw(){
   const saved=savedFolders()
   const dirs=[...new Set([...saved,...sessions.map(s=>s.cwd).filter(Boolean)])]
@@ -1023,12 +1051,23 @@ $('integrations').onclick=()=>{
   head.append(el('b',p.name),btn)
   group.append(head,el('small',p.quota?.state||'Checking…'))
   group.append(el('p',p.kind==='claude'?'Plugins · /plugin     Tools · /mcp     Browser · /chrome':'Plugins · /plugins     Tools · /mcp'))
+  if(p.kind==='codex'&&!p.active){
+   const browser=el('button','Open Codex for browser tools')
+   browser.disabled=btn.disabled||!!backgroundId
+   browser.onclick=()=>{btn.click();openTerminal(false)}
+   group.append(browser,el('p','In the terminal, use /mcp to check browser tools or /plugins to connect one. Requires a browser integration on this profile.'))
+  }
   if(p.kind==='claude'&&!p.active){
    const launch=el('button','Start Claude in Chrome')
    launch.disabled=btn.disabled||!!backgroundId
    launch.onclick=()=>{
-    if(!confirm('Start Claude Code with browser tools in '+(folder||p.folder)+'? Claude may access signed-in sites. Approve only trusted actions in the extension.'))return
-    btn.click();openTerminal(false,true)
+    const approval=workspaceDialog('Start Claude in Chrome?',(folder||p.folder)+' · Claude may access signed-in websites. Choose this Mac in /chrome if multiple browsers appear. Approve only trusted actions.')
+    const proceed=el('button','Launch Claude Code','primary')
+    proceed.onclick=()=>{
+     if(busy||backgroundId||profiles.find(a=>a.id===p.id)?.active)return notice('Finish active work first.')
+     approval.close();btn.click();openTerminal(false,true)
+    }
+    approval.append(proceed)
    }
    group.append(launch)
   }

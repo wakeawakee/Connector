@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import test,{mock} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -24,6 +25,8 @@ test('four pinned profiles share a conversation and project, review stays read-o
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'connector-session-')))
  const data=path.join(root,'.connector-personal'),folder=path.join(root,'project')
  fs.mkdirSync(data)
+ fs.mkdirSync(folder)
+ execFileSync('git',['init','-q',folder])
  const home=process.platform==='win32'?'USERPROFILE':'HOME'
  const original=process.env[home]
  process.env[home]=root
@@ -45,6 +48,7 @@ test('four pinned profiles share a conversation and project, review stays read-o
  mock.module('./limits.mjs',{exports:{profileEnv(){return {}},checkCodex:quota,checkClaude:quota}})
  mock.module('./chat.mjs',{exports:{validateImages(){},async run(p,_,cwd,prompt,review){
   calls.push({id:p.id,cwd,prompt,review})
+  if(!review)fs.appendFileSync(path.join(cwd,'proof.txt'),p.id)
   if(limited===true||limited===p.id)throw Object.assign(Error('Limit'),{limited:true,started:true,detail:'partial work before limit'})
   return 'answer-'+p.id
  }}})
@@ -62,6 +66,7 @@ test('four pinned profiles share a conversation and project, review stays read-o
  assert.deepEqual(calls.map(c=>c.id),['0','1','2','3','3'])
  assert.deepEqual(calls.map(c=>c.review),[false,false,false,false,true])
  assert.ok(calls.every(c=>c.cwd===folder))
+ assert.equal(fs.readFileSync(path.join(folder,'proof.txt'),'utf8'),'0123')
  assert.match(calls[3].prompt,/answer-0[\s\S]*answer-1[\s\S]*answer-2/)
  assert.match(calls[4].prompt,/answer-3/)
  const starts=events.filter(e=>e.chat==='start')
