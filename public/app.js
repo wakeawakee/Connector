@@ -301,7 +301,7 @@ $('build').onclick=()=>{
  if(busy)return post('cancel')
  const team=routing()
  if(!team.length||!$('message').value.trim())return
- if(!/^(~?\/)/.test($('project').value.trim())){
+ if(!/^(~?\/|[A-Za-z]:[\\/])/.test($('project').value.trim())){
   notice('Paste an absolute folder path, such as ~/Projects/my-app.')
   $('project').focus()
   return

@@ -16,6 +16,6 @@ export function personalSettings(home){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  Object.assign(process.env,personalSettings(os.homedir()))
  delete process.env.CONNECTOR_PAGES_ORIGIN
- process.env.PATH=[process.env.PATH,path.join(os.homedir(),'.local/bin'),'/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS'].join(path.delimiter)
+ process.env.PATH=[path.dirname(process.execPath),process.env.PATH].join(path.delimiter)
  await import('./server.mjs')
 }

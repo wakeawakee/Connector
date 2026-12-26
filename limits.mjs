@@ -1,3 +1,4 @@
+import {executable} from './runtime.mjs'
 import {classifyClaude,classifyCodex} from './signin.mjs'
 import {spawn,execFile} from 'node:child_process'
 import {createInterface} from 'node:readline'
@@ -23,7 +24,7 @@ export function claudeLimits(r){
 }
 export function checkCodex(home){
  return new Promise((resolve,reject)=>{
- const child=spawn('codex',['-c','cli_auth_credentials_store="file"','app-server','--forced-login-method','chatgpt'],{env:profileEnv('codex',home),cwd:home,stdio:['pipe','pipe','ignore']})
+ const child=spawn(executable('codex'),['-c','cli_auth_credentials_store="file"','app-server','--forced-login-method','chatgpt'],{env:profileEnv('codex',home),cwd:home,stdio:['pipe','pipe','ignore']})
  const finish=value=>{clearTimeout(timer);child.kill();value?resolve(value):reject(Error('Unavailable'))}
  const timer=setTimeout(()=>finish(),18000)
  child.on('error',()=>finish());child.on('exit',()=>finish());child.stdin.on('error',()=>finish())
@@ -45,7 +46,7 @@ export function checkCodex(home){
  })
 }
 export async function checkClaude(home){
- const {stdout}=await promisify(execFile)('claude',['auth','status','--json'],{cwd:home,env:profileEnv('claude',home),timeout:12000}).catch(e=>{if(e.stdout)return e;throw e})
+ const {stdout}=await promisify(execFile)(executable('claude'),['auth','status','--json'],{cwd:home,env:profileEnv('claude',home),timeout:12000}).catch(e=>{if(e.stdout)return e;throw e})
  const auth=JSON.parse(stdout)
  const state=classifyClaude(auth)
  if(state!=='Awaiting response')return {state}

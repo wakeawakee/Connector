@@ -1,3 +1,4 @@
+import {executable} from './runtime.mjs'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {profileEnv} from './limits.mjs'
@@ -11,9 +12,9 @@ export function run(p,home,cwd,prompt,review,signal,progress){
  const args=codex?['exec','--json','--ephemeral','--skip-git-repo-check','--sandbox',review?'read-only':'workspace-write','-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"','-']:
  ['-p','--output-format','stream-json','--verbose','--restricted','--strict-mcp-config','--permission-mode',review?'default':'acceptEdits','--tools',review?'Read,Glob,Grep':'Read,Glob,Grep,Edit,Write']
  return new Promise((resolve,reject)=>{
-  const child=spawn(p.kind,args,{cwd,env:profileEnv(p.kind,home),stdio:['pipe','pipe','ignore'],detached:true})
+  const child=spawn(executable(p.kind),args,{cwd,env:profileEnv(p.kind,home),stdio:['pipe','pipe','ignore'],detached:process.platform!=='win32'})
   let result='',failed=false,limited=false,work=false
-  function stop(){try{process.kill(-child.pid,'SIGTERM')}catch{}}
+  function stop(){try{process.platform==='win32'?child.kill():process.kill(-child.pid,'SIGTERM')}catch{}}
   signal.addEventListener('abort',stop,{once:true})
   child.stdin.on('error',()=>{})
   child.on('error',()=>reject(Error('Unable to start '+p.name)))

@@ -1,3 +1,4 @@
+import {executable} from './runtime.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,7 +7,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {createRequire} from 'node:module'
 
 if(Number(process.versions.node.split('.')[0])<24)throw Error('Install Node.js 24 or newer with npm.')
-if(!['darwin','linux'].includes(process.platform))throw Error('Use macOS or Linux. On Windows use a Linux environment such as WSL2.')
+if(!['darwin','linux','win32'].includes(process.platform))throw Error('Use macOS, Windows or Linux.')
 const src=fileURLToPath(new URL('.',import.meta.url))
 const target=path.join(os.homedir(),'.connector-personal-app')
 const manifest=JSON.parse(fs.readFileSync(path.join(src,'package.json'),'utf8'))
@@ -23,14 +24,19 @@ try{
  }
  const npmArgs=['ci','--no-fund','--no-audit','--ignore-scripts']
  if(process.argv.includes('--offline'))npmArgs.push('--offline')
- execFileSync('npm',npmArgs,{cwd:work,stdio:'inherit'})
- if(process.platform==='linux'){
-  execFileSync('npm',['rebuild','node-pty','--ignore-scripts=false','--foreground-scripts'],{cwd:work,stdio:'inherit'})
+ console.log('Installing Codex, Claude Code and dashboard packages. This can take several minutes.')
+ const npmCli=path.resolve(path.dirname(process.execPath),process.platform==='win32'?'node_modules/npm/bin/npm-cli.js':'../lib/node_modules/npm/bin/npm-cli.js')
+ npmArgs.push('--include=optional')
+ if(fs.existsSync(npmCli))execFileSync(process.execPath,[npmCli,...npmArgs],{cwd:work,stdio:'inherit'})
+ else if(process.platform!=='win32')execFileSync('npm',npmArgs,{cwd:work,stdio:'inherit'})
+ else throw Error('Use the PowerShell installer to get Node and npm.')
+ for(const kind of ['codex','claude']){
+  const exe=executable(kind,work)
+  execFileSync(exe,['--version'],{cwd:work,timeout:30000,stdio:'inherit'})
  }
- const helper=path.join(work,'node_modules/node-pty/prebuilds/darwin-'+process.arch+'/spawn-helper')
- if(process.platform==='darwin'&&fs.existsSync(helper))fs.chmodSync(helper,0o755)
  const require=createRequire(path.join(work,'package.json'))
- require('node-pty');require('ws')
+ require('ws')
+ execFileSync(process.execPath,['-e',"require('node-pty')"],{cwd:work})
  if(fs.existsSync(target))throw Error('Destination already exists.')
  fs.renameSync(work,target)
  if(!process.argv.includes('--start'))console.log('Installed locally. Start with node "$HOME/.connector-personal-app/personal.mjs"')

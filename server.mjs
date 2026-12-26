@@ -1,3 +1,4 @@
+import {executable} from './runtime.mjs'
 import {loginTracker} from './signin.mjs'
 import {library,contextFor} from './sessions.mjs'
 import {route} from './public/router.mjs'
@@ -16,8 +17,13 @@ const host='127.0.0.1:4327'
 const root=path.join(os.homedir(),'.connector-personal')
 const mkdir=p=>fs.mkdirSync(p,{recursive:true,mode:0o700})
 mkdir(root)
-const helper=path.join(base,'node_modules/node-pty/prebuilds/darwin-'+process.arch+'/spawn-helper')
-if(process.platform==='darwin'&&fs.existsSync(helper))fs.chmodSync(helper,0o755)
+function within(parent,child){
+ const rel=path.relative(parent,child)
+ return rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel)
+}
+function unsafeFolder(dir){
+ return dir===path.parse(dir).root||!path.relative(os.homedir(),dir)||within(root,dir)||within(dir,root)||within(base,dir)||within(dir,base)
+}
 const db=path.join(root,'profiles.json')
 const profiles=fs.existsSync(db)?JSON.parse(fs.readFileSync(db)):[]
 function save(){
@@ -89,11 +95,11 @@ ws.on('connection',c=>{
   if(typeof data!=='string'||!data.trim()||data.length>50000)throw Error('Enter a prompt up to 50,000 characters.')
   const team=route(candidates(),mode)
   if(!team.length||team.map(p=>p.id).join()!==ids)throw Error('Account availability changed. Review the selection and send again.')
-  if(!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute project path.')
+  if(process.platform==='win32'?!/^[A-Za-z]:[\\/]/.test(folder)&&!folder.startsWith('~/'):!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute project path.')
   const dir=path.resolve(folder.replace(/^~(?=\/)/,os.homedir()))
   mkdir(dir)
   const cwd=fs.realpathSync(dir)
-  if(!fs.statSync(cwd).isDirectory()||cwd==='/'||cwd===os.homedir()||cwd===root||cwd.startsWith(root+'/')||root.startsWith(cwd+'/'))throw Error('Choose a dedicated project folder.')
+  if(!fs.statSync(cwd).isDirectory()||unsafeFolder(cwd))throw Error('Choose a dedicated project folder.')
   if(chat.cwd&&chat.cwd!==cwd)throw Error('Start a new chat to change folders.')
   chat.cwd=cwd
   chat.mode=mode
@@ -161,16 +167,16 @@ ws.on('connection',c=>{
  if((op==='start'||op==='login')&&!t&&valid){
  const login=op==='login'
  const cwd=path.resolve(folder.replace(/^~(?=\/|$)/,os.homedir()))
- if(!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute folder path.')
- if(cwd===root||cwd.startsWith(root+'/'))throw Error('Choose a project outside the account directory.')
+ if(process.platform==='win32'?!/^[A-Za-z]:[\\/]/.test(folder)&&!folder.startsWith('~/'):!path.isAbsolute(folder)&&!folder.startsWith('~/'))throw Error('Enter an absolute folder path.')
+ if(unsafeFolder(cwd))throw Error('Choose a project outside the account directory.')
  mkdir(cwd)
- if(!fs.statSync(cwd).isDirectory())throw Error('Choose a directory.')
+ if(unsafeFolder(fs.realpathSync(cwd))||!fs.statSync(cwd).isDirectory())throw Error('Choose a directory.')
  const home=path.join(root,id);mkdir(home)
  const env=profileEnv(p.kind,home)
  const codex=p.kind==='codex'
  const command=[process.execPath,path.join(base,'claude-status.mjs')].map(s=>"'"+s.replaceAll("'","'\\''")+"'").join(' ')
- const settings=JSON.stringify({statusLine:{type:'command',command}})
- const exe=env.PATH.split(':').map(dir=>path.join(dir,p.kind)).find(f=>fs.existsSync(f))
+ const settings=JSON.stringify(process.platform==='win32'?{}:{statusLine:{type:'command',command}})
+ const exe=executable(p.kind)
  if(!exe)throw Error('Missing CLI on PATH: '+p.kind)
  const authArgs=codex?['-c','cli_auth_credentials_store="file"','login']:['auth','login','--claudeai']
  if(login){

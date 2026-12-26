@@ -1,3 +1,4 @@
+import {executable} from './runtime.mjs'
 // Operate only on existing profiles. Authentication is interactive in the official CLI.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -12,10 +13,9 @@ export function profileCommand(root,p,login=false){
  const cwd=path.join(root,p.id)
  if(fs.realpathSync(cwd)!==cwd||!fs.statSync(cwd).isDirectory())throw Error('Expected an existing private profile directory.')
  const env=profileEnv(p.kind,cwd)
- env.PATH=[env.PATH,path.join(os.homedir(),'.local/bin'),'/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS'].join(path.delimiter)
  const args=p.kind==='codex'?['-c','cli_auth_credentials_store="file"','login',...(login?[]:['status'])]:
  ['auth',...(login?['login','--claudeai']:['status','--json'])]
- return {exe:p.kind,args,cwd,env}
+ return {exe:executable(p.kind),args,cwd,env}
 }
 async function main(){
  const [op='status',name]=process.argv.slice(2)
