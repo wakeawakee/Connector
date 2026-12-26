@@ -22,7 +22,13 @@ export function codexLimits(result){
 export function claudeLimits(r){
  return [['five_hour',300],['seven_day',10080],['spend_limit',0]].map(([key,min])=>windowInfo(min,r?.[key]?.used_percentage,r?.[key]?.resets_at)).filter(Boolean)
 }
+// Only the verified subscription email may leave the account-status probe.
+export function accountEmail(value){
+ if(typeof value!=='string'||value.length>254||!(/^[^\s@<>\x00-\x1f\x7f]+@[^\s@<>\x00-\x1f\x7f]+$/u.test(value)))return undefined
+ return value
+}
 export function checkCodex(home){
+ let email
  return new Promise((resolve,reject)=>{
  const child=spawn(executable('codex'),['-c','cli_auth_credentials_store="file"','app-server','--forced-login-method','chatgpt'],{env:profileEnv('codex',home),cwd:home,stdio:['pipe','pipe','ignore']})
  const finish=value=>{clearTimeout(timer);child.kill();value?resolve(value):reject(Error('Unavailable'))}
@@ -37,9 +43,10 @@ export function checkCodex(home){
  if(id===2){
  const state=classifyCodex(result.account)
  if(state!=='Connected')return finish({state})
+ email=accountEmail(result.account.email)
  call('account/rateLimits/read',3)
  }
- if(id===3)finish({windows:codexLimits(result),at:Date.now(),state:'Connected'})
+ if(id===3)finish({email,windows:codexLimits(result),at:Date.now(),state:'Connected'})
  }catch{finish()}
  })
  call('initialize',1,{clientInfo:{name:'connector',title:'Connector',version:'1.0'}})
@@ -50,18 +57,19 @@ export async function checkClaude(home){
  const auth=JSON.parse(stdout)
  const state=classifyClaude(auth)
  if(state!=='Awaiting response')return {state}
+ const email=accountEmail(auth.email)
  try{
   const args=['-p','/usage','--output-format','json','--restricted','--strict-mcp-config','--tools','','--no-session-persistence']
   const result=await promisify(execFile)(executable('claude'),args,{cwd:home,env:{...profileEnv('claude',home),TZ:'UTC'},timeout:15000})
   const windows=claudeUsage(JSON.parse(result.stdout))
-  if(windows.length)return {state:'Connected',at:Date.now(),windows}
+  if(windows.length)return {email,state:'Connected',at:Date.now(),windows}
  }catch{ /* Some CLI versions only expose interactive status snapshots. */ }
  const file=path.join(home,'connector-limits.json')
- if(!fs.existsSync(file))return {state:'Awaiting response'}
+ if(!fs.existsSync(file))return {email,state:'Awaiting response'}
  const {windows,at}=JSON.parse(fs.readFileSync(file))
  if(!Number.isFinite(at)||at>Date.now()||!Array.isArray(windows)||!windows.length||
-  windows.some(w=>!Number.isFinite(w?.left)||w.left<0||w.left>100))return {state:'Awaiting response'}
- return {state:'Snapshot',windows,at}
+  windows.some(w=>!Number.isFinite(w?.left)||w.left<0||w.left>100))return {email,state:'Awaiting response'}
+ return {email,state:'Snapshot',windows,at}
 }
 
 export function claudeUsage(report,now=Date.now()){

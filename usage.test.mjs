@@ -9,3 +9,10 @@ test('Claude status preserves UTC reset dates and skips model-specific limits',(
  assert.deepEqual(claudeUsage({...report,is_error:true}),[])
  assert.deepEqual(claudeUsage({num_turns:0,result:'Current session: 150% used'}),[])
 })
+
+import {accountEmail} from './limits.mjs'
+test('only an email-shaped string can appear as a profile identity',()=>{
+ assert.equal(accountEmail('person+test@example.org'),'person+test@example.org')
+ for(const x of [null,{},'', 'not an address','token','a@@b','user@example.org\nsecret','<tag>@example.org'])
+  assert.equal(accountEmail(x),undefined)
+})

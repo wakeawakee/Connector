@@ -23,11 +23,16 @@ export function eventText(kind,event){
   if(event.type==='item.completed'&&event.item.type==='agent_message')return event.item.text
  }else if(event.type==='result'&&!event.is_error)return event.result
 }
-export async function run(p,home,cwd,prompt,review,signal,progress,images=[],activity=()=>{}){
+export async function run(p,home,cwd,prompt,review,signal,progress,images=[],activity=()=>{},approve=null){
  validateImages(images)
  const codex=p.kind==='codex'
  const args=codex?['exec','--json','--ephemeral','--skip-git-repo-check','--sandbox',review?'read-only':'workspace-write','-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"','-']:
  ['-p','--output-format','stream-json','--verbose','--restricted','--strict-mcp-config','--permission-mode',review?'default':'acceptEdits','--tools',review?'Read,Glob,Grep':'Read,Glob,Grep,Edit,Write']
+ if(approve){
+  if(codex||review||images.length)throw Error('Use a single Claude browser turn without attachments.')
+  args.splice(args.indexOf('--permission-mode'),4,'--permission-mode','default','--tools','ToolSearch','--chrome','--permission-prompt-tool','stdio','--input-format','stream-json','--no-session-persistence')
+ }
+ if(!codex&&!approve)args.push('--no-chrome')
  let dir
  try{
  if(images.length&&codex){
@@ -43,6 +48,10 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
  }
  return await new Promise((resolve,reject)=>{
   const child=spawn(executable(p.kind),args,{cwd,env:profileEnv(p.kind,home),stdio:['pipe','pipe','ignore'],detached:process.platform!=='win32'})
+  let chromeReady=false,connectTimer
+  const control=subtype=>{
+   if(child.stdin.writable)child.stdin.write(JSON.stringify({type:'control_request',request_id:subtype,request:{subtype}})+'\n')
+  }
   let result='',failed=false
   const record=checkpoint()
   function stop(){try{process.platform==='win32'?child.kill():process.kill(-child.pid,'SIGTERM')}catch{}}
@@ -52,6 +61,30 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
   createInterface({input:child.stdout}).on('line',line=>{
    try{
     const e=JSON.parse(line)
+    if(approve&&!chromeReady&&e.type==='control_response'){
+     const response=e.response
+     if(response.request_id==='initialize'){control('mcp_status');return}
+     if(response.request_id!=='mcp_status')return
+     const bridge=response.response?.mcpServers?.find(s=>s.name==='claude-in-chrome')
+     if(bridge?.status!=='connected'||!bridge.tools?.length){
+      setTimeout(()=>control('mcp_status'),500).unref();return
+     }
+     chromeReady=true;clearTimeout(connectTimer)
+     activity('Claude in Chrome connected')
+     child.stdin.write(JSON.stringify({type:'user',message:{role:'user',content:prompt}})+'\n')
+     return
+    }
+    if(approve&&e.type==='control_request'){
+     const {subtype,tool_name:tool,input}=e.request||{}
+     const allowed=subtype==='can_use_tool'&&typeof tool==='string'&&tool.startsWith('mcp__claude-in-chrome__')
+     const reply=yes=>{
+      if(child.stdin.writable&&!signal.aborted)child.stdin.write(JSON.stringify({type:'control_response',response:{subtype:'success',request_id:e.request_id,response:yes?{behavior:'allow',updatedInput:input}:{behavior:'deny',message:'Not approved. Stop.'}}})+'\n')
+     }
+     if(allowed)approve(tool,input,signal).then(reply,()=>reply(false))
+     else reply(false)
+     return
+    }
+    if(approve&&e.type==='result')child.stdin.end()
     record.observe(e)
     for(const label of activityLabels(e))activity(label)
     if(e.type==='turn.failed'||e.is_error||e.type==='assistant'&&e.error)failed=true
@@ -61,14 +94,19 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
    }catch{}
   })
   child.on('close',code=>{
+   clearTimeout(connectTimer)
    signal.removeEventListener('abort',stop)
+   if(approve&&!chromeReady&&!signal.aborted)return reject(Error('Chrome tools unavailable. Open the Claude terminal and check /chrome.'))
    if(signal.aborted)return reject(Error('Stopped. Check the project for partial changes.'))
    const interruption=record.interruption(p.name)
    if(interruption&&code!==null&&(code!==0||failed||!result))return reject(interruption)
    if(code||failed||!result)return reject(Error(p.name+' could not finish. Check sign-in, limits and permissions in its terminal. Changes may already exist.'))
    resolve(result)
   })
-  child.stdin.end(prompt)
+  if(approve){
+   connectTimer=setTimeout(stop,20000)
+   control('initialize')
+  }else child.stdin.end(prompt)
  })
  }finally{if(dir)fs.rmSync(dir,{recursive:true,force:true})}
 }

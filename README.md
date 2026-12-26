@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.6.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.6.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -97,6 +97,8 @@ You can create **10 Codex and 10 Claude profiles**. Duplicate logins to the same
 
 ### Read the usage dashboard
 
+Usage shows the email reported by each signed-in subscription under its profile name. Check it before switching profiles. Connector keeps that label in memory and out of agent requests. Hide Usage before sharing your screen.
+
 Blue identifies Codex and orange identifies Claude. The workspace meter shows the lowest remaining percentage across unexpired windows. Open **Usage** for individual windows, last readings, and reset times in your time zone.
 
 | Meter | Meaning |
@@ -157,7 +159,9 @@ For Codex browser tasks, open **Plugins & tools → Open Codex for browser tools
 
 **Schedule** a saved chat in Projects. Choose a local time or **In 5 hours**, review the continuation message, then select a profile, provider, or Auto. The agent can edit the project and use subscription quota. Keep the computer awake and Connector running. You can close the tab. Close interactive terminals before the scheduled time. Connector waits up to 24 hours for an idle server and a fresh positive quota reading. Snapshot-only accounts cannot run unattended. A new message cancels the schedule. Use **Edit schedule** to change or cancel it. Reopen the chat to see results. This creates one new turn with saved context. It cannot restore a stopped process or unsaved terminal state.
 
-**Browser tasks** — Install and sign into the [official Claude extension](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) in Brave or Chrome. In **Plugins & tools**, choose **Start Claude in Chrome** for a signed-in Claude profile. Review browser permissions and run `/chrome` in that terminal to check the connection. Follow [Anthropic’s setup guide](https://code.claude.com/docs/en/chrome) if prompted to reconnect. Use only trusted websites. Browser access stays in the interactive Claude terminal.
+**Browser tasks** — Install and sign into the [official Claude extension](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) in Brave or Chrome. In **Plugins & tools**, choose **Start Claude in Chrome** for a signed-in Claude profile. Review browser permissions and run `/chrome` in that terminal to check the connection. Follow [Anthropic’s setup guide](https://code.claude.com/docs/en/chrome) if prompted to reconnect. Use only trusted websites. In shared chat, select a Claude profile, type a request, then choose **Use Brave**. Review the request before sending. This enables Claude in Chrome for one turn, uses recent context and pins the selected account. Previously authorized website actions can run without additional prompts. Review any action details before allowing them. Keep browser work separate from file edits. Scheduled, ordinary voice and unattended turns cannot activate this control. For example, ask for a list of public business websites and a draft outreach message. Review recipients and wording before requesting any send.
+
+While voice mode is listening, change accounts from the agent menu between turns to keep the same chat. Switching discards the current audio capture. A pending transcript stays in the draft for review.
 
 
 1. Open **Projects** and enter the full path of a trusted repository. Existing conversations are grouped by their folder automatically.
