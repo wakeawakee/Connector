@@ -47,6 +47,7 @@ jobs:
                     p.onExit(({exitCode})=>exitCode?reject(Error(k)):resolve())
                   })
                 }
+                process.exit(0)
               """],cwd=app,check=True,timeout=60,stdout=log,stderr=sp.STDOUT)
           except Exception as exc:
               log.seek(0)
