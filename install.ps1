@@ -17,6 +17,7 @@
   }
   $work = Join-Path $HOME ('.connector-setup-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $work | Out-Null
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
   $ProgressPreference = 'SilentlyContinue'
   try {
     if (!(Test-Path -LiteralPath $node)) {
@@ -25,13 +26,13 @@
       $archive = Join-Path $work 'node.zip'
       Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/dist/v24.24.0/$name.zip" -OutFile $archive
       if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $digest) { throw 'Node.js checksum mismatch.' }
-      Expand-Archive -LiteralPath $archive -DestinationPath $work
+      [IO.Compression.ZipFile]::ExtractToDirectory($archive, $work)
       [IO.Directory]::Move((Join-Path $work $name), $runtime)
     }
     Write-Host 'Downloading Connector...'
     $source = Join-Path $work 'app.zip'
     Invoke-WebRequest -UseBasicParsing -Uri 'https://codeload.github.com/wakeawakee/Connector/zip/refs/heads/main' -OutFile $source
-    Expand-Archive -LiteralPath $source -DestinationPath $work
+    [IO.Compression.ZipFile]::ExtractToDirectory($source, $work)
     & $node (Join-Path $work 'Connector-main\install.mjs')
     if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed.' }
   } finally {

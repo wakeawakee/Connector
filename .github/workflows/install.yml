@@ -22,7 +22,7 @@ jobs:
           base = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/install.'
           source = urllib.request.urlopen(base + ('ps1' if win else 'sh')).read().decode()
           source = source.replace('refs/heads/main', os.environ['GITHUB_SHA']).replace('Connector-main', 'Connector-' + os.environ['GITHUB_SHA'])
-          cmd = ['powershell.exe','-NoProfile','-EncodedCommand',base64.b64encode(source.encode('utf-16le')).decode()] if win else ['sh','-c',source]
+          cmd = ['powershell.exe','-NoProfile','-OutputFormat','Text','-EncodedCommand',base64.b64encode(source.encode('utf-16le')).decode()] if win else ['sh','-c',source]
           home = pathlib.Path.home()
           app = home / '.connector-personal-app'
           node = home / '.connector-node-v24.24.0' / ('node.exe' if win else 'bin/node')
