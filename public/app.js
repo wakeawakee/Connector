@@ -308,6 +308,7 @@ function bubble(name,text,cls=''){
    }
   }
  }
+ if(cls!=='mine'&&text!=='Starting…')renderAnswer(body,text)
  box.append(el('b',name),body)
  $('welcome').hidden=$('starters').hidden=true
  $('thread').hidden=false
@@ -336,7 +337,8 @@ function onChat(m){
   reply=bubble(m.name+' · '+m.role,'Starting…')
  }
  if(['progress','answer','failed'].includes(m.chat)&&reply){
-  reply.textContent=m.text
+  if(m.chat==='answer')renderAnswer(reply,m.text)
+  else reply.textContent=m.text
   scrollChat()
  }
  if(m.chat==='done'){pending(false);post('refresh');$('message').focus()}
@@ -477,3 +479,34 @@ $('pickFiles').onchange=e=>{const files=[...e.target.files];e.target.value='';re
 $('chat').ondragover=e=>{e.preventDefault()}
 $('chat').ondrop=e=>{e.preventDefault();readFiles([...e.dataTransfer.files])}
 $('message').onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();readFiles([...e.clipboardData.files])}}
+
+function copyControl(label,text){
+ const button=document.createElement('button')
+ button.type='button'
+ button.className='copyAction'
+ button.textContent=label
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(text);button.textContent='Copied'}
+  catch{button.textContent='Select and copy manually'}
+  setTimeout(()=>button.textContent=label,1800)
+ }
+ return button
+}
+function renderAnswer(body,text){
+ body.replaceChildren()
+ let start=0
+ for(const match of text.matchAll(/^```([^\r\n`]*)\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)){
+  body.append(text.slice(start,match.index))
+  const panel=document.createElement('section'),bar=document.createElement('div')
+  const pre=document.createElement('pre'),code=document.createElement('code')
+  panel.className='snippet'
+  bar.append(match[1].trim()||'Code',copyControl('Copy code',match[2]))
+  code.textContent=match[2]
+  pre.append(code);panel.append(bar,pre);body.append(panel)
+  start=match.index+match[0].length
+ }
+ body.append(text.slice(start))
+ const actions=document.createElement('div')
+ actions.append(copyControl('Copy reply',text))
+ body.append(actions)
+}

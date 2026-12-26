@@ -153,3 +153,9 @@ button:active:not(:disabled){transform:scale(.98)}
 #thread .attachment pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:15rem;overflow:auto;font-size:13px}
 
 .analytics{display:block;margin:18px 0;line-height:1.5;cursor:pointer}.analytics input{width:auto;vertical-align:middle}.analytics small{display:block;opacity:.75;max-width:72ch;margin:4px 0 0 22px}
+
+.snippet{white-space:normal;background:#141414;color:#ededed;border:1px solid #383838;border-radius:14px;overflow:hidden;margin:10px 0}
+.snippet>div{display:flex;justify-content:space-between;align-items:center;padding:5px 14px;background:#252525;color:#ddd;font:12px system-ui}
+.snippet pre{margin:0;padding:16px;overflow:auto;white-space:pre;font:13px/1.65 ui-monospace,monospace}
+button.copyAction{background:transparent;color:inherit;border:0;padding:6px 4px;font:12px system-ui;cursor:pointer;opacity:.76}
+button.copyAction:hover,button.copyAction:focus-visible{opacity:1;text-decoration:underline}
