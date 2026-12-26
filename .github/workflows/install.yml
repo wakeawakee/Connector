@@ -17,16 +17,17 @@ jobs:
       - name: Install in a clean runner and check the local dashboard
         shell: python
         run: |
-          import subprocess as sp, sys, time, urllib.request, pathlib, os
+          import subprocess as sp, sys, time, urllib.request, pathlib, os, base64, tempfile
           win = sys.platform == 'win32'
           base = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/install.'
           source = urllib.request.urlopen(base + ('ps1' if win else 'sh')).read().decode()
           source = source.replace('refs/heads/main', os.environ['GITHUB_SHA']).replace('Connector-main', 'Connector-' + os.environ['GITHUB_SHA'])
-          cmd = ['powershell.exe','-NoProfile','-Command',source] if win else ['sh','-c',source]
+          cmd = ['powershell.exe','-NoProfile','-EncodedCommand',base64.b64encode(source.encode('utf-16le')).decode()] if win else ['sh','-c',source]
           home = pathlib.Path.home()
           app = home / '.connector-personal-app'
           node = home / '.connector-node-v24.24.0' / ('node.exe' if win else 'bin/node')
-          proc = sp.Popen(cmd)
+          log = tempfile.TemporaryFile()
+          proc = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
           try:
               for i in range(540):
                   if proc.poll() is not None: raise RuntimeError('Installer stopped early')
@@ -46,7 +47,12 @@ jobs:
                     p.onExit(({exitCode})=>exitCode?reject(Error(k)):resolve())
                   })
                 }
-              """],cwd=app,check=True,timeout=60)
+              """],cwd=app,check=True,timeout=60,stdout=log,stderr=sp.STDOUT)
+          except Exception as exc:
+              log.seek(0)
+              tail = log.read().decode(errors="replace")[-3000:]
+              print("::error::" + (str(exc)+" "+tail).replace("%","%25").replace("\r","").replace("\n","%0A"))
+              raise
           finally:
               if proc.poll() is None:
                   if win: sp.run(['taskkill','/T','/F','/PID',str(proc.pid)])
