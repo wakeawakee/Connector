@@ -40,7 +40,7 @@ test('four pinned profiles share a conversation and project, review stays read-o
  mock.module('./limits.mjs',{exports:{profileEnv(){},checkCodex:quota,checkClaude:quota}})
  mock.module('./chat.mjs',{exports:{validateImages(){},async run(p,_,cwd,prompt,review){
   calls.push({id:p.id,cwd,prompt,review})
-  if(limited)throw Object.assign(Error('Limit'),{limited:true})
+  if(limited===true||limited===p.id)throw Object.assign(Error('Limit'),{limited:true})
   return 'answer-'+p.id
  }}})
  await import('./server.mjs')
@@ -61,5 +61,19 @@ test('four pinned profiles share a conversation and project, review stays read-o
  limited=true;ask('0');await tick()
  assert.equal(calls.length,6)
  assert.ok(events.some(e=>e.chat==='failed'))
+ // Profile 0 is blocked. The least-used remaining profile should run first.
+ const before=calls.length
+ const available=events.filter(e=>e.profiles).at(-1).profiles
+ const first=route(available,'auto')[0]
+ limited=first.id
+ send({op:'build',mode:'auto',ids:first.id,folder,data:'continue here'})
+ await tick()
+ assert.equal(calls.length,before+2)
+ assert.notEqual(calls.at(-1).id,first.id)
+ assert.notEqual(calls.at(-1).id,'0')
+ assert.equal(calls.at(-1).cwd,folder)
+ assert.match(calls.at(-1).prompt,/answer-3/)
+ assert.equal(events.filter(e=>e.chat==='start').at(-1).session,starts[0].session)
+ assert.equal(events.filter(e=>e.chat==='answer').at(-1).text,'answer-'+calls.at(-1).id)
  assert.deepEqual(route(profiles.map(p=>({...p,quota:{state:'Connected',windows:[{left:p.id==='2'?0:70}]}})),'profile:2'),[])
 })

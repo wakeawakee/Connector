@@ -120,6 +120,8 @@ Text attachments become part of saved chat history and can reach later agents. I
 
 ## Switch without starting over
 
+On **Usage**, click **Use in chat** on an available profile to return to your conversation with that account selected. **Open terminal** starts a separate CLI session.
+
 If Codex 1 runs out, wait for the task to finish or stop it. In the same chat, open the agent menu, choose **Codex 2**, and send the next message. This also works from Claude 1 to Claude 2, or across providers. If a task stopped halfway, ask the next agent to inspect existing changes before continuing.
 
 | Choice | What happens |

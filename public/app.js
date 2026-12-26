@@ -8,13 +8,13 @@ function theme(value){
 theme(localStorage.getItem('theme')||'black')
 $('theme').onclick=()=>theme(document.documentElement.dataset.theme==='black'?'light':'black')
 const socket=new WebSocket('ws://'+location.host+'/session')
-let profiles=[],id,adding=false,timer
+let profiles=[],id,adding=false,timer,pendingProvider
 const terms=new Map(),drafts=new Map()
 const current=()=>profiles.find(p=>p.id===id)
 const post=(op,extra={})=>socket.send(JSON.stringify({op,id,...extra}))
 function notice(s){$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,8000)}
 socket.onopen=()=>$('status').textContent='●  Local server online'
-socket.onclose=()=>{$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
+socket.onclose=()=>{$('build').disabled=true;$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
 function select(next,create=false){
  drafts.set(id,$('prompt').value);id=next;adding=create
  $('prompt').value=drafts.get(id)||''
@@ -28,7 +28,7 @@ function fit(){
  post('resize',{cols:a.term.cols,rows:a.term.rows})
 }
 new ResizeObserver(fit).observe($('terms'))
-let preferredMode, supportsPicker=false
+let preferredMode, supportsPicker=false, openAccounts=location.hash==='#accounts'
 let workspace=true,sessions=[],session,initialSync=true
 function render(){
  const p=current(),live=p?.active
@@ -57,7 +57,7 @@ function render(){
  for(const btn of document.querySelectorAll('[data-kind]')){
   const kind=btn.dataset.kind
   const n=profiles.filter(a=>a.kind===kind).length
-  btn.disabled=n>=10||profiles.some(a=>a.quota?.state==='Signing in'||terms.get(a.id)?.login&&a.active)
+  btn.disabled=busy||!!pendingProvider||n>=10||profiles.some(a=>a.quota?.state==='Signing in'||terms.get(a.id)?.login&&a.active)
   btn.querySelector('small').textContent=n>=10?'10 / 10 profiles':('Sign in · '+n+' / 10 profiles')
  }
  $('setup').hidden=!p||live
@@ -84,22 +84,22 @@ socket.onmessage=e=>{
  if(m.sessions){
   sessions=m.sessions
   if(m.conversation){
-   if(initialSync&&location.hash==='#accounts'){
-    initialSync=false
-    history.replaceState(null,'',location.pathname)
-    $('home').click();return
-   }
    const last=localStorage.getItem('activeChat')
    if(initialSync&&last&&sessions.some(s=>s.id===last)){
     initialSync=false;post('resume',{id:last});return
    }
    initialSync=false;restore(m.conversation)
+   if(openAccounts){
+    openAccounts=false
+    history.replaceState(null,'',location.pathname)
+    $('home').click()
+   }
   }
   listSessions()
   return
  }
  if(m.chat)return onChat(m)
- if(m.error){if(adding)render();return notice(m.error)}
+ if(m.error){pendingProvider=null;if(adding)render();return notice(m.error)}
  if(m.profiles){
   supportsPicker=m.profilePicker===true
   $("attach").hidden=!m.attachments
@@ -120,9 +120,10 @@ socket.onmessage=e=>{
    group.replaceChildren(...options)
    menu.value=selection;preferredMode=null
   }
- const added=adding&&m.profiles.length>profiles.length
+ const added=pendingProvider&&m.profiles.length>profiles.length&&m.profiles.at(-1)?.kind===pendingProvider
  profiles=m.profiles
- if(added){workspace=false;select(profiles.at(-1).id);return openTerminal(true)}
+ if(added)pendingProvider=null
+ if(added&&adding){workspace=false;select(profiles.at(-1).id);return openTerminal(true)}
  render()
  }
  if(m.output)terms.get(m.id)?.term.write(m.output)
@@ -133,7 +134,8 @@ $('home').onclick=$('manage').onclick=$('back').onclick=()=>{workspace=false;sel
 $('work').onclick=()=>{workspace=true;select(null);scrollChat()}
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('[data-kind]').forEach(btn=>btn.disabled=true)
- post('add',{kind:b.dataset.kind})
+ pendingProvider=b.dataset.kind
+ post('add',{kind:pendingProvider})
 })
 $('start').onclick=()=>openTerminal(false)
 function openTerminal(login){
@@ -211,7 +213,28 @@ function dashboard(){
   if(!a.active&&loginRequired(a))openTerminal(true)
  }
  btn.disabled=!a.active&&loginRequired(a)&&profiles.some(p=>p.quota?.state==='Signing in')
+ if(!a.active){
+  if(!q.state||['Verifying','Signing in'].includes(q.state)){
+   btn.textContent='Checking…';btn.disabled=true
+  }else if(q.state==='Check failed'){
+   btn.textContent='Retry check';btn.onclick=()=>post('refresh')
+  }else if(['Sign in','Check login method'].includes(q.state)){
+   btn.disabled=busy||profiles.some(p=>p.quota?.state==='Signing in'||(p.active&&terms.get(p.id)?.login))
+  }else{
+   btn.textContent='Open terminal →'
+  }
+ }
  bottom.append(el('small',a.prompts+' prompts'),btn)
+ if(supportsPicker&&route([a],'profile:'+a.id).length){
+  const use=el('button','Use in chat')
+  use.disabled=busy
+  use.onclick=()=>{
+   $('mode').value='profile:'+a.id
+   $('work').click()
+   $('message').focus()
+  }
+  card.append(use)
+ }
  card.append(bottom)
  return card
  }))
@@ -256,7 +279,7 @@ function routing(){
   const rank=team.findIndex(a=>a.id===b.dataset.profile)
   if(rank>=0)b.dataset.role=rank?'Reviewer':'Builder'
  }
- $('build').disabled=!team.length
+ $('build').disabled=!team.length||socket.readyState!==WebSocket.OPEN
  $('route').textContent=team.map(p=>p.name).join(' → ')||($('mode').value==='team'?'Two available accounts needed':'No available account')
  $('hint').textContent=team.length?(team.length===2?'Builder → read-only reviewer':'Builder · can edit this folder'):'Open Usage to connect a subscription.'
  if(mode.startsWith('profile:'))$('hint').textContent=team.length?'Pinned for this chat · Change accounts here anytime':'Choose another account to continue in this chat.'
@@ -287,7 +310,7 @@ function bubble(name,text,cls=''){
  return body
 }
 function pending(value){
- busy=value;renderFiles();listSessions()
+ busy=value;renderFiles();listSessions();dashboard()
  for(const k of ['mode','clear','message','selfReview'])$(k).disabled=value
  $('build').textContent=value?'Stop':'Send ↑'
  if(value)$('hint').textContent='Task running…'
