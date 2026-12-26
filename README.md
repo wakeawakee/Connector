@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.6.3** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.6.4** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -146,6 +146,8 @@ Click **Attach files**, drop files on the composer, or paste a screenshot. Click
 
 Text attachments become part of saved chat history and can reach later agents. Images are sent to the selected provider. Codex receives a temporary image file that Connector removes when the CLI call finishes. Review sensitive data before sending. Do not attach secrets or credentials.
 
+Use the sidebar button to hide or show navigation. Open **•••** beside a recent chat to rename the chat, change its project label in this browser, schedule a turn or delete the local conversation and its schedule. Deletion requires confirmation and keeps repository files intact.
+
 ## Talk to an agent
 
 Use the localhost dashboard in a current desktop browser on macOS, Windows or Linux. Start with **Dictate**. Confirm the first-use download and wait for **Listening**. Allow microphone access for this site and the browser in system privacy settings. Speak English, pause for about a second, and check the draft before pressing **Send**. Keep turns under 22 seconds. Longer recordings stop with a draft for review.
@@ -154,7 +156,7 @@ Use the localhost dashboard in a current desktop browser on macOS, Windows or Li
 - If the browser lacks local capture support, it may offer browser dictation with a separate warning about online processing. Device dictation is another option.
 - If there is no local playback voice, hands-free input still works with text replies. Install a system speech voice and restart the browser to try spoken replies. On Linux, check Speech Dispatcher and a compatible speech engine. If the microphone is blocked, check the site permission for the exact localhost address and OS privacy settings.
 
-Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. After a two-second pause, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
+Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. Local hands-free mode stays ready through silence. Pause for about 2.6 seconds to finish a turn. After a two-second review window, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
 
 ## Projects and sessions
 

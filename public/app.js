@@ -1,5 +1,18 @@
 import {route} from './router.mjs'
 const $=id=>document.getElementById(id)
+function sidebar(collapsed){
+ $('sidebar').hidden=collapsed
+ const b=$('toggleNav')
+ b.setAttribute('aria-expanded',String(!collapsed))
+ b.title=collapsed?'Show sidebar':'Hide sidebar'
+ b.setAttribute('aria-label',b.title)
+}
+sidebar(localStorage.getItem('collapsedNav')==='1')
+$('toggleNav').onclick=()=>{
+ sidebar(!$('sidebar').hidden)
+ localStorage.setItem('collapsedNav',$('sidebar').hidden?'1':'0')
+ window.dispatchEvent(new Event('resize'))
+}
 function theme(value){
  document.documentElement.dataset.theme=value
  $('theme').textContent=value==='black'?'☀ White':'☾ Black'
@@ -291,6 +304,7 @@ function dashboard(){
   use.disabled=busy
   use.onclick=()=>{
    $('mode').value='profile:'+a.id
+   $('mode').onchange()
    $('work').click()
    $('message').focus()
   }
@@ -348,7 +362,10 @@ function routing(){
  if(mode.startsWith('profile:'))$('hint').textContent=team.length?'Pinned for this chat · Change accounts here anytime':'Choose another account to continue in this chat.'
  return team
 }
-$('mode').onchange=routing
+$('mode').onchange=()=>{
+ if(session)sessionStorage.setItem('draftAgent:'+session,$('mode').value)
+ routing()
+}
 function bubble(name,text,cls=''){
  const box=el('div','',cls),body=el('div',text)
  if(cls==='mine'){
@@ -406,7 +423,7 @@ function onChat(m){
  if(m.chat==='rejected'){pending(false);notice(m.text)}
  if(m.chat==='start'){
   if(m.compacted)notice('Long chat shortened for this request. Full history stays on this device.')
-  session=m.session;localStorage.setItem('activeChat',session);localStorage.setItem('project',m.cwd)
+  sessionStorage.removeItem('draftAgent:'+session);session=m.session;localStorage.setItem('activeChat',session);localStorage.setItem('project',m.cwd)
   $('change').textContent='New project';listSessions();render()
   $('project').value=m.cwd;$('project').disabled=true
   resetFiles();bubble('You',m.data,'mine');$('message').value='';sizeDraft()
@@ -425,9 +442,36 @@ function onChat(m){
 }
 function scrollChat(){requestAnimationFrame(()=>{$('conversation').scrollTop=$('conversation').scrollHeight})}
 $('filterChats').oninput=listSessions
+function renameProject(folder){
+ const next=prompt('Project label in this browser. Leave blank to use the folder name.',projectName(folder))
+ if(next===null)return
+ localStorage.setItem('projectLabel:'+folder,next.trim().slice(0,100))
+ listSessions()
+}
+function chatMenu(s){
+ const d=workspaceDialog(s.title,projectName(s.cwd))
+ const option=(label,fn)=>{
+  const b=el('button',label)
+  b.onclick=()=>{d.close();fn()}
+  d.append(b)
+  return b
+ }
+ option('Rename chat',()=>{
+  const data=prompt('Chat name',s.title)?.trim()
+  if(data&&data.length<=100)post('renameChat',{id:s.id,data})
+  else if(data)alert('Use up to 100 characters.')
+ })
+ option('Rename project',()=>renameProject(s.cwd))
+ option(s.at?'Edit schedule':'Schedule',()=>scheduleDialog(s))
+ option('Delete chat',()=>{
+  if(s.id===session&&!canLeaveDraft())return
+  if(confirm('Permanently delete “'+s.title+'” and its schedule from Connector? Project files will stay in place.'))
+   post('deleteChat',{id:s.id,data:s.updated})
+ }).className='danger'
+}
 function listSessions(){
  const query=$('filterChats').value.trim().toLowerCase()
- const matches=sessions.filter(s=>(s.title+' '+s.cwd).toLowerCase().includes(query))
+ const matches=sessions.filter(s=>(s.title+' '+s.cwd+' '+projectName(s.cwd)).toLowerCase().includes(query))
  $('recent').replaceChildren(...matches.map(s=>{
   const btn=el('button',(s.at?'◷ ':'')+s.title,s.id===session?'selected':'')
   const sameDay=new Date(s.updated).toDateString()===new Date().toDateString()
@@ -436,7 +480,14 @@ function listSessions(){
   if(s.id===session)btn.setAttribute('aria-current','page')
   btn.title=s.cwd;btn.disabled=busy
   btn.onclick=()=>{if(canLeaveDraft())post('resume',{id:s.id})}
-  return btn
+  const row=el('div','','chatRow'),more=el('button','')
+  more.className='moreChat'
+  more.title='Chat options for '+s.title
+  more.setAttribute('aria-label',more.title)
+  more.disabled=busy||!!backgroundId
+  more.onclick=()=>chatMenu(s)
+  row.append(btn,more)
+  return row
  }))
  if(!matches.length)$('recent').append(el('small',query?'No matching chats':'No chats yet'))
  const dirs=new Set(sessions.map(s=>s.cwd))
@@ -455,7 +506,7 @@ function restore(chat){
  $('project').disabled=!!chat.cwd
  $('project').value=chat.cwd||localStorage.getItem('project')||profiles[0]?.folder||''
  $('change').textContent=chat.cwd?'New project':'Change'
- preferredMode=chat.mode||'auto'
+ preferredMode=sessionStorage.getItem('draftAgent:'+chat.id)||chat.mode||'auto'
  $('mode').value=preferredMode
  if($('mode').value===preferredMode)preferredMode=null
  $('selfReview').checked=!!chat.verify
@@ -781,7 +832,7 @@ function requestSpeech(data){
   post('speech',{id,data})
  })
 }
-function localRecognizer(report,level){
+function localRecognizer(report,level,handsFree){
  let stopped=false,stream,ctx,node,source,watch,frames=[],loud=0,silence=0,started=false
  function release(){
   clearTimeout(watch)
@@ -838,8 +889,9 @@ function localRecognizer(report,level){
    if(power/data.length>0.000036){loud++;silence=0}
     else{silence++;if(!started&&silence>4)loud=0}
     if(loud>=7&&!started){started=true;report('Hearing you · pause to finish')}
-    if(!started&&frames.length>=500)return finish()
-    if(started&&silence>=75)return finish()
+    if(!started&&handsFree&&frames.length>40)frames.splice(0,10)
+    if(!started&&!handsFree&&frames.length>=500)return finish()
+    if(started&&silence>=(handsFree?130:75))return finish()
     if(frames.length>=1100){r.cutoff=true;return finish()}
    }
    source.connect(node);node.connect(ctx.destination)
@@ -895,7 +947,7 @@ function voiceControls(field,allowMic){
   if(send.disabled)return sayStatus('No agent ready. Select an available account or Auto before starting voice.')
   if(document.hidden)return sayStatus('Bring this tab to the front to start voice mode.')
   if(!ready())return sayStatus('Choose an available agent and clear your draft and attachments first.')
-  if(!window.confirm('Start hands-free voice? Each spoken turn sends automatically after a short pause. Agents can edit the selected project. '+(local?'English audio stays on this device. First use downloads a 46 MB speech model.':'Your browser may process audio online.')+' Use a quiet location. Escape ends voice mode.'))return
+  if(!window.confirm('Start hands-free voice? The mic stays available through silence until you press Escape, end voice or hide this tab. Each spoken turn sends automatically after a short pause. Agents can edit the selected project. '+(local?'English audio stays on this device. First use downloads a 46 MB speech model.':'Your browser may process audio online.')+' Use a quiet location. Escape ends voice mode.'))return
   stop();loop=true;quiet=0;consented=true
   hands.title=hands.textContent='End voice';hands.setAttribute('aria-pressed','true')
   dictate.disabled=read.disabled=true
@@ -1000,7 +1052,7 @@ function voiceControls(field,allowMic){
   if(!consented&&!window.confirm(local?'Use English dictation on this computer? First use downloads a 46 MB model. Audio stays local. Review the text before sending.':'Use browser dictation? Your browser may send audio to its speech service. Review the transcript before sending.'))return
   consented=true
   try{
-   const r=active=local?localRecognizer(text=>{if(active===r){meter.hidden=true;sayStatus(text)}},value=>{if(active===r){meter.hidden=false;meter.value=value}}):new Recognition()
+   const r=active=local?localRecognizer(text=>{if(active===r){meter.hidden=true;sayStatus(text)}},value=>{if(active===r){meter.hidden=false;meter.value=value}},loop):new Recognition()
    r.lang=navigator.language;r.interimResults=true;r.continuous=false
    let result=false
    r.onresult=e=>{
@@ -1018,7 +1070,7 @@ function voiceControls(field,allowMic){
    }
    r.onerror=e=>{
     if(active!==r)return
-    if(loop&&e.error==='no-speech'&&++quiet<3){stop();return resume()}
+    if(loop&&e.error==='no-speech'&&(local||++quiet<3)){stop();return resume()}
     end(e.message||(e.error==='not-allowed'?'Microphone blocked. Check site permissions.':fallback))
    }
    r.onend=()=>{
@@ -1027,7 +1079,7 @@ function voiceControls(field,allowMic){
     if(loop){
      if(r.cutoff)return end('22-second limit reached. Review the draft before sending.')
      if(result){quiet=0;submit()}
-     else if(++quiet<3)resume()
+     else if(local||++quiet<3)resume()
      else end('Voice ended after silence.')
      return
     }
@@ -1166,11 +1218,7 @@ $('projects').onclick=()=>{
     d.close();post('clear')
    }
    const rename=el('button','Rename project')
-   rename.onclick=()=>{
-    const next=prompt('Project label in this browser. Leave blank to use the folder name.',title.textContent)
-    if(next===null)return
-    localStorage.setItem('projectLabel:'+folder,next.trim().slice(0,100));draw()
-   }
+   rename.onclick=()=>{renameProject(folder);draw()}
    head.append(title,start,rename);group.append(head,el('small',folder))
    const rows=el('div','','folderChats')
    for(const chat of chats){

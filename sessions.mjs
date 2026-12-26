@@ -19,6 +19,11 @@ export function library(root){
    if(!index.has(id))throw Error('Conversation unavailable.')
    return JSON.parse(fs.readFileSync(file(id)))
   },
+  remove(id){
+   if(typeof id!=='string'||!index.has(id))throw Error('Conversation unavailable.')
+   fs.unlinkSync(file(id))
+   index.delete(id)
+  },
   save(chat){
    chat.updated=Date.now()
    const target=file(chat.id)

@@ -260,6 +260,17 @@ ws.on('connection',c=>{
  if(op==='pickFolder'){
   return pickFolder().then(folder=>send(c,{pickedFolder:folder})).catch(e=>send(c,{pickedFolder:'',error:e.message}))
  }
+ if(op==='deleteChat'){
+  if(job||scheduledId)throw Error('Wait for active requests to finish.')
+  const record=chats.open(id)
+  if(!id||record.updated!==data)throw Error('Chat changed. Reopen it before deleting.')
+  chats.remove(id)
+  if(chat.id===id){
+   chat=chats.open();sync()
+  }else send(c,{sessions:chats.list()})
+  send(c,{scheduleNotice:'Chat deleted'})
+  return
+ }
  if(['renameChat','schedule','unschedule'].includes(op)){
   if(job||scheduledId)throw Error('Wait for the current task to finish.')
   if(!id)throw Error('Select a saved chat.')
