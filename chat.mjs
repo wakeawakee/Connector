@@ -23,7 +23,7 @@ export function eventText(kind,event){
   if(event.type==='item.completed'&&event.item.type==='agent_message')return event.item.text
  }else if(event.type==='result'&&!event.is_error)return event.result
 }
-export async function run(p,home,cwd,prompt,review,signal,progress,images=[]){
+export async function run(p,home,cwd,prompt,review,signal,progress,images=[],activity=()=>{}){
  validateImages(images)
  const codex=p.kind==='codex'
  const args=codex?['exec','--json','--ephemeral','--skip-git-repo-check','--sandbox',review?'read-only':'workspace-write','-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"','-']:
@@ -53,6 +53,7 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[]){
    try{
     const e=JSON.parse(line)
     record.observe(e)
+    for(const label of activityLabels(e))activity(label)
     if(e.type==='turn.failed'||e.is_error||e.type==='assistant'&&e.error)failed=true
     const msg=eventText(p.kind,e)
     if(msg){result=msg;progress(msg)}
@@ -70,4 +71,25 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[]){
   child.stdin.end(prompt)
  })
  }finally{if(dir)fs.rmSync(dir,{recursive:true,force:true})}
+}
+
+// Use a closed vocabulary. No raw CLI arguments, file paths, thinking or output.
+export function activityLabels(event){
+ const labels=[]
+ if(event.type==='item.started'||event.type==='item.completed'){
+  const item=event.item,done=event.type==='item.completed'
+  if(item?.type==='command_execution'){
+   labels.push(!done?'Running a command':item.exit_code===0?'Command succeeded':item.exit_code==null?'Command ended':'Command returned an error')
+  }else if(item?.type==='file_change'){
+   labels.push(!done?'Editing files':item.status==='failed'?'File edit failed':'File edit finished')
+  }else if(item?.type==='web_search')labels.push(done?'Search finished':'Searching the web')
+  else if(item?.type==='mcp_tool_call')labels.push(done?'Tool call ended':'Calling a tool')
+  else if(item?.type==='todo_list')labels.push('Updating the task list')
+ }
+ const tools=new Map([['Read','Reading a file'],['Glob','Finding files'],['Grep','Searching the project'],['Write','Writing a file'],['Edit','Editing a file'],['Bash','Running a command'],['WebSearch','Searching the web'],['TodoWrite','Updating the task list']])
+ if(Array.isArray(event.message?.content))for(const block of event.message.content){
+  if(event.type==='assistant'&&block.type==='tool_use')labels.push(tools.get(block.name)||'Calling a tool')
+  if(event.type==='user'&&block.type==='tool_result')labels.push(block.is_error?'Tool reported an error':'Tool returned a result')
+ }
+ return labels
 }

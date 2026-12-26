@@ -15,11 +15,6 @@
   $runtime = Join-Path $HOME '.connector-node-v24.24.0'
   $node = Join-Path $runtime 'node.exe'
   $entry = Join-Path $app 'personal.mjs'
-  if (Test-Path -LiteralPath $app) {
-    if (!(Test-Path -LiteralPath $node)) { $node = (Get-Command node.exe -ErrorAction Stop).Source }
-    & $node $entry
-    return
-  }
   $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
   switch ($cpu) {
     'AMD64' { $arch='x64'; $digest='97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc' }

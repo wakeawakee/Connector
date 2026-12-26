@@ -1,6 +1,7 @@
 import {executable} from './runtime.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
+import net from 'node:net'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -12,7 +13,24 @@ const src=fileURLToPath(new URL('.',import.meta.url))
 const target=path.join(os.homedir(),'.connector-personal-app')
 const manifest=JSON.parse(fs.readFileSync(path.join(src,'package.json'),'utf8'))
 if(manifest.name!=='connector-personal'||!Array.isArray(manifest.files))throw Error('Use the extracted Personal package.')
-if(fs.existsSync(target))throw Error('Already installed. Run node "$HOME/.connector-personal-app/personal.mjs". Existing installation was left intact.')
+const updating=fs.existsSync(target)
+let oldVersion
+if(updating){
+ const stat=fs.lstatSync(target)
+ if(!stat.isDirectory()||stat.isSymbolicLink()||(process.getuid&&stat.uid!==process.getuid()))throw Error('Invalid application directory. No files replaced.')
+ const installed=JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8'))
+ if(installed.name!==manifest.name||!/^\d+\.\d+\.\d+$/.test(installed.version))throw Error('Unknown installation. No files replaced.')
+ oldVersion=installed.version
+ await new Promise((resolve,reject)=>{
+  const probe=net.createServer()
+  probe.once('error',()=>reject(Error('Port 4327 is busy. Finish active work and stop Personal with Ctrl+C before updating.')))
+  probe.listen(4327,'127.0.0.1',()=>probe.close(resolve))
+ })
+ if(oldVersion.localeCompare(manifest.version,'en',{numeric:true})>=0){
+  console.log('Using installed Connector '+oldVersion)
+  process.exit(0)
+ }
+}
 const work=fs.mkdtempSync(path.join(os.homedir(),'.connector-install-'))
 try{
  for(const name of [...manifest.files,'package.json','package-lock.json']){
@@ -37,8 +55,17 @@ try{
  const require=createRequire(path.join(work,'package.json'))
  require('ws')
  execFileSync(process.execPath,['-e',"require('node-pty')"],{cwd:work})
- if(fs.existsSync(target))throw Error('Destination already exists.')
- fs.renameSync(work,target)
+ let backup
+ if(updating){
+  if(fs.lstatSync(target).isSymbolicLink()||JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8')).version!==oldVersion)throw Error('Installation changed during update.')
+  backup=work+'-previous'
+  fs.renameSync(target,backup)
+ }else if(fs.existsSync(target))throw Error('Destination already exists.')
+ try{fs.renameSync(work,target)}catch(error){
+  if(backup&&!fs.existsSync(target))fs.renameSync(backup,target)
+  throw error
+ }
+ if(backup)console.log('Previous application kept at '+backup)
  if(!process.argv.includes('--start'))console.log('Installed locally. Run the setup command again to start Connector.')
  if(!process.argv.includes('--start'))console.log('Open http://127.0.0.1:4327 after starting the app.')
 }finally{

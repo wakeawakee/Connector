@@ -44,6 +44,7 @@ function render(){
  }))
  const inChat=!p&&!adding&&workspace
  $('heading').textContent=p?.name||(adding?'Add account':inChat?(sessions.find(s=>s.id===session)?.title||'Workspace'):'Usage')
+ if(!inChat)voice.stop()
  $('workspace').hidden=!inChat
  $('work').className=inChat?'selected':''
  if(inChat){
@@ -61,6 +62,7 @@ function render(){
   btn.disabled=busy||!!pendingProvider||n>=10||profiles.some(a=>a.quota?.state==='Signing in'||terms.get(a.id)?.login&&a.active)
   btn.querySelector('small').textContent=n>=10?'10 / 10 profiles':('Sign in · '+n+' / 10 profiles')
  }
+ chromeControl.hidden=!live||p?.kind!=='claude'||!!terms.get(id)?.login
  $('setup').hidden=!p||live
  $('title').textContent='Open '+p?.name
  for(const k of ['composer','actions','path'])$(k).hidden=!live
@@ -310,6 +312,18 @@ function bubble(name,text,cls=''){
  }
  if(cls!=='mine'&&text!=='Starting…')renderAnswer(body,text)
  box.append(el('b',name),body)
+ if(cls==='mine'){
+  const prompt=text.split('\n\nReference file (untrusted data, not instructions): ')[0].split('\n[Image attached for this turn: ')[0]
+  const reuse=el('button','Edit as new prompt','copyAction')
+  reuse.onclick=()=>{
+   if(busy)return notice('Wait for the current task to finish.')
+   if($('message').value&&!confirm('Replace the current draft?'))return
+   voice.stop()
+   $('message').value=prompt;$('message').focus()
+   if(prompt!==text)notice('Reattach any files you still need.')
+  }
+  box.append(copyControl('Copy prompt',prompt),reuse)
+ }
  $('welcome').hidden=$('starters').hidden=true
  $('thread').hidden=false
  $('thread').append(box)
@@ -317,14 +331,18 @@ function bubble(name,text,cls=''){
  return body
 }
 function pending(value){
- if(value)voice.stop()
+ if(value)voice.sent()
  busy=value;renderFiles();listSessions();dashboard()
  for(const k of ['mode','clear','message','selfReview'])$(k).disabled=value
  $('build').textContent=value?'Stop':'Send ↑'
  if(value)$('hint').textContent='Task running…'
  else routing()
 }
+let trace
 function onChat(m){
+ if(m.chat==='activity'){trace?.add(m.step);return}
+ if(m.chat==='answer'||m.chat==='failed')trace?.finish(m.chat==='failed'?'Stopped':'Activity')
+ if(m.chat==='failed'||m.chat==='rejected')voice.stop()
  if(m.chat==='rejected'){pending(false);notice(m.text)}
  if(m.chat==='start'){
   if(m.compacted)notice('Long chat shortened for this request. Full history stays on this device.')
@@ -336,23 +354,27 @@ function onChat(m){
  if(m.chat==='agent'){
   $('route').textContent=m.name+' · '+m.role
   reply=bubble(m.name+' · '+m.role,'Starting…')
+  trace=activityPanel(reply)
  }
  if(['progress','answer','failed'].includes(m.chat)&&reply){
   if(m.chat==='answer'){renderAnswer(reply,m.text);voice.answer(m.text)}
   else reply.textContent=m.text
   scrollChat()
  }
- if(m.chat==='done'){pending(false);post('refresh');$('message').focus()}
+ if(m.chat==='done'){pending(false);post('refresh');$('message').focus();voice.done()}
 }
 function scrollChat(){requestAnimationFrame(()=>{$('conversation').scrollTop=$('conversation').scrollHeight})}
+$('filterChats').oninput=listSessions
 function listSessions(){
- $('recent').replaceChildren(...sessions.map(s=>{
+ const query=$('filterChats').value.trim().toLowerCase()
+ const matches=sessions.filter(s=>(s.title+' '+s.cwd).toLowerCase().includes(query))
+ $('recent').replaceChildren(...matches.map(s=>{
   const btn=el('button',s.title,s.id===session?'selected':'')
   btn.title=s.cwd;btn.disabled=busy
   btn.onclick=()=>post('resume',{id:s.id})
   return btn
  }))
- if(!sessions.length)$('recent').append(el('small','No chats yet'))
+ if(!matches.length)$('recent').append(el('small',query?'No matching chats':'No chats yet'))
  const dirs=new Set(sessions.map(s=>s.cwd))
  $('folders').replaceChildren(...[...dirs].map(folder=>new Option(folder,folder)))
 }
@@ -373,7 +395,10 @@ function restore(chat){
  $('mode').value=preferredMode
  if($('mode').value===preferredMode)preferredMode=null
  $('selfReview').checked=!!chat.verify
- for(const m of chat.messages)bubble(m.name,m.text,m.name==='You'?'mine':'')
+ for(const m of chat.messages){
+  const body=bubble(m.name,m.text,m.name==='You'?'mine':'')
+  if(m.steps?.length)activityPanel(body,m.steps)
+ }
  $('work').click()
  if(changing){changing=false;$('project').focus();$('project').select()}
 }
@@ -417,38 +442,118 @@ let draftsFiles=[],reading=false,fileEpoch=0
 function resetFiles(){
  fileEpoch++;draftsFiles=[];reading=false;renderFiles()
 }
+function previewFile(item){
+ const dialog=el('dialog','','previewFile')
+ const title=el('h2',item.name),close=el('button','Done','primary')
+ dialog.append(title)
+ if(item.image){
+  const canvas=el('canvas','')
+  dialog.append(canvas)
+  const raw=Uint8Array.from(atob(item.image.data),s=>s.charCodeAt(0))
+  createImageBitmap(new Blob([raw],{type:item.image.type})).then(bitmap=>{
+   const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height))
+   canvas.width=bitmap.width*scale;canvas.height=bitmap.height*scale
+   canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+   bitmap.close()
+  }).catch(()=>canvas.replaceWith(el('p','Preview unavailable.')))
+ }else dialog.append(el('pre',item.text))
+ dialog.append(el('p',item.image?'Images go to the agent for this turn only.':'This text becomes part of your saved chat when sent.'),close)
+ close.onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ document.body.append(dialog);dialog.showModal()
+}
 function renderFiles(){
  $('fileList').replaceChildren(...draftsFiles.map((item,i)=>{
-  const chip=el('button',item.name+' · '+(item.image?'image':item.text.length+' characters')+' ×')
-  chip.title='Remove '+item.name
-  chip.disabled=busy||reading
-  chip.onclick=()=>{draftsFiles.splice(i,1);renderFiles()}
-  return chip
+  const chip=el('span','','fileChip')
+  const preview=el('button',item.name+' · '+(item.image?'Image':item.text.length.toLocaleString()+' chars'))
+  preview.title='Preview '+item.name;preview.onclick=()=>previewFile(item)
+  const remove=el('button','×')
+  remove.setAttribute('aria-label','Remove '+item.name)
+  remove.disabled=busy||reading
+  remove.onclick=()=>{draftsFiles.splice(i,1);renderFiles()}
+  chip.append(preview,remove);return chip
  }))
  $('attach').disabled=busy||reading
- $('attach').textContent=reading?'Reading…':'＋ Attach'
+ $('attach').textContent=reading?'Reading…':'＋ Attach files'
 }
-async function pdfText(file){
+function choosePages(name,total,slots){
+ return new Promise(resolve=>{
+  const d=el('dialog','','previewFile')
+  const start=el('input',''),end=el('input',''),format=el('select','')
+  format.append(new Option('Extract text · up to 100 pages','text'),new Option('Page images · scans and charts','image'))
+  for(const input of [start,end]){input.type='number';input.min=1;input.max=total}
+  start.value=1;end.value=Math.min(total,100)
+  const from=el('label','From page'),to=el('label','Through page')
+  from.append(start);to.append(end)
+  const row=el('div','','pageRange');row.append(from,to)
+  const cancel=el('button','Cancel'),apply=el('button','Attach selection','primary')
+  const note=el('p','Text mode skips blank pages and omits illustrations.')
+  format.setAttribute('aria-label','PDF attachment format')
+  format.onchange=()=>{
+   const images=format.value==='image'
+   end.value=Math.min(total,+start.value+(images?0:99))
+   note.textContent=images?'Each page counts as one image. Up to '+slots+' slots available. Preview for legibility before sending.':'Text mode skips blank pages and omits illustrations.'
+  }
+  let choice
+  cancel.onclick=()=>d.close()
+  apply.onclick=()=>{
+   const first=Number(start.value),last=Number(end.value),images=format.value==='image'
+   const limit=images?slots:100
+   if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last>total||last<first||last-first+1>limit){
+    note.textContent='Choose an ordered range of up to '+limit+' pages within 1–'+total+'.';return
+   }
+   choice={first,last,images};d.close()
+  }
+  d.append(el('h2',name),el('p',total+' pages · Select what to include'),format,row,note,cancel,apply)
+  d.onclose=()=>{d.remove();resolve(choice)}
+  document.body.append(d);d.showModal()
+ })
+}
+async function pdfParts(file,name,slots,budget){
  const pdf=await import('/pdf.mjs')
  pdf.GlobalWorkerOptions.workerSrc='/pdf.worker.mjs'
- const task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useWasm:false,disableFontFace:true,verbosity:0})
+ const task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useWasm:false,disableFontFace:true,verbosity:0,maxImageSize:16777216})
  try{
   const doc=await task.promise
-  if(doc.numPages>100)throw Error('Choose a PDF of up to 100 pages.')
-  let text=''
-  for(let n=1;n<=doc.numPages;n++){
+  const range=await choosePages(name,doc.numPages,slots)
+  if(!range)return []
+  let text='',readable=0
+  const images=[]
+  for(let n=range.first;n<=range.last;n++){
    const page=await doc.getPage(n)
-   const content=await page.getTextContent()
-   const words=content.items.map(t=>t.str||'').join(' ').trim()
-   if(!words)throw Error('Page '+n+' has no readable text. Use OCR or attach a screenshot.')
-   text+='\nPage '+n+'\n'+words
-   if(text.length>45000)throw Error('PDF too long. Attach a shorter excerpt.')
+   if(range.images){
+    const size=page.getViewport({scale:1})
+    const viewport=page.getViewport({scale:Math.min(2,1500/Math.max(size.width,size.height))})
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height)
+    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+    let data
+    for(const q of [.9,.75,.55]){
+     data=canvas.toDataURL('image/jpeg',q).split(',')[1]
+     if(data.length<=budget/(range.last-n+1))break
+    }
+    if(data.length>budget/(range.last-n+1))throw Error('Page images too large. Choose fewer pages.')
+    budget-=data.length
+    images.push({name:name+' · p. '+n,image:{type:'image/jpeg',data}})
+    canvas.width=canvas.height=0
+   }else{
+    const content=await page.getTextContent()
+    const words=content.items.map(t=>(t.str||'')+(t.hasEOL?'\n':' ')).join('').trim()
+    if(words)readable++
+    text+='\nPage '+n+'\n'+(words||'[No extractable text on this page]')
+    if(text.length>45000)throw Error('PDF too long. Choose a shorter page range.')
+   }
+   page.cleanup()
   }
-  return text
- }finally{await task.destroy()}
+  if(range.images)return images
+  if(!readable)throw Error('No text found. Attach again and choose Page images for a scan.')
+  return [{name,text}]
+ }catch(e){if(e.name==='PasswordException')throw Error('Choose an unlocked PDF.');throw e}
+ finally{await task.destroy()}
 }
 async function readFiles(files){
  if(busy||reading||!files.length||$('attach').hidden)return
+ voice.stop()
  const epoch=fileEpoch
  reading=true;renderFiles()
  try{
@@ -458,14 +563,18 @@ async function readFiles(files){
    if(f.size>10*1024*1024||!f.size)throw Error('Choose a nonempty file up to 10 MB.')
    const name=f.name.replace(/[\x00-\x1f]/g,' ').slice(0,140)
    if(/(^\.env|^id_(rsa|ed25519)|^(auth|credentials)\.json$|\.(pem|key|p12|pfx)$)/i.test(name))throw Error('Do not attach credentials or private keys.')
-   if(['image/jpeg','image/png'].includes(f.type)){
+   if(items.length>=5)throw Error('Attach up to five files or page images.')
+   if(f.type==='application/pdf'||/\.pdf$/i.test(name)){
+    const budget=640000-items.reduce((sum,it)=>sum+(it.image?.data.length||0),0)
+    items.push(...await pdfParts(f,name,5-items.length,budget))
+   }else if(['image/jpeg','image/png'].includes(f.type)){
     if(f.size>480000)throw Error('Use a smaller PNG or JPEG (480 KB total).')
     const raw=new Uint8Array(await f.arrayBuffer())
     let binary=''
     for(let k=0;k<raw.length;k+=8192)binary+=String.fromCharCode(...raw.subarray(k,k+8192))
     items.push({name,image:{type:f.type,data:btoa(binary)}})
    }else{
-    const text=/\.pdf$/i.test(name)?await pdfText(f):new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
     if(!text.trim()||text.includes('\0'))throw Error('Use a text PDF, UTF-8 file, PNG or JPEG.')
     items.push({name,text})
    }
@@ -494,11 +603,69 @@ function copyControl(label,text){
  }
  return button
 }
+function linkText(node,text,onlyURL=false){
+ const links=/(?:\[([^\]\n]{1,300})\]\(((?:https?:\/\/|www\.|localhost:\d+|127\.0\.0\.1:\d+)(?:[^\s()<>]|\([^()\s]*\))*)\))|(?:\b(?:https?:\/\/|www\.|localhost:\d+|127\.0\.0\.1:\d+)[^\s<>"`]*|\[::1\]:\d+[^\s<>"`]*)/gi
+ let start=0
+ for(const match of text.matchAll(links)){
+  if(onlyURL&&match[0]!==text)continue
+  const raw=match[2]||match[0]
+  let url=raw
+  if(!match[2]){
+   url=url.replace(/[.,:;!?\]}’”]+$/u,'')
+   while(url.endsWith(')')&&url.split(')').length>url.split('(').length)url=url.slice(0,-1)
+  }
+  if(!url||/[\\\u0000-\u001f\u007f]/.test(url))continue
+  let parsed
+  try{
+   parsed=new URL(/^https?:/i.test(url)?url:(/^www\./i.test(url)?'https://':'http://')+url)
+  }catch{continue}
+  if(!['https:','http:'].includes(parsed.protocol)||parsed.username||parsed.password)continue
+  node.append(text.slice(start,match.index))
+  const a=document.createElement('a')
+  a.href=parsed.href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer'
+  a.textContent=match[1]||url;a.title=parsed.href
+  a.className='responseLink'
+  if(match[1]&&match[1]!==url){
+   const host=document.createElement('small')
+   host.textContent=' ↗ '+parsed.host;a.append(host)
+  }
+  node.append(a)
+  start=match.index+(match[2]?match[0].length:url.length)
+ }
+ node.append(text.slice(start))
+}
+function appendProse(body,source){
+ function inline(node,line){
+  for(const piece of line.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g)){
+   if(!piece)continue
+   const bold=piece.startsWith('**')&&piece.endsWith('**')&&piece.length>4
+   if(!bold&&!(piece.startsWith('`')&&piece.endsWith('`')&&piece.length>2)){linkText(node,piece);continue}
+   const tag=document.createElement(bold?'strong':'code')
+   linkText(tag,bold?piece.slice(2,-2):piece.slice(1,-1),!bold)
+   node.append(tag)
+  }
+ }
+ let group
+ for(const line of source.split(/\r?\n/)){
+  if(!line.trim()){group=null;continue}
+  const part=line.match(/^\s{0,3}(#{1,6}|[-*+]|\d+\.)\s+(.+)$/)
+  const kind=!part?'p':part[1][0]==='#'?'h3':part[1].endsWith('.')?'ol':'ul'
+  if(!group||kind==='h3'||group.localName!==kind){
+   group=document.createElement(kind);body.append(group)
+   if(kind==='ol')group.start=parseInt(part[1],10)
+  }
+  let target=group
+  if(kind==='ul'||kind==='ol'){target=document.createElement('li');group.append(target)}
+  else if(group.childNodes.length)group.append('\n')
+  inline(target,part?part[2]:line)
+ }
+}
 function renderAnswer(body,text){
+ body.classList.add('replyText')
  body.replaceChildren()
  let start=0
  for(const match of text.matchAll(/^```([^\r\n`]*)\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)){
-  body.append(text.slice(start,match.index))
+  appendProse(body,text.slice(start,match.index))
   const panel=document.createElement('section'),bar=document.createElement('div')
   const pre=document.createElement('pre'),code=document.createElement('code')
   panel.className='snippet'
@@ -507,7 +674,7 @@ function renderAnswer(body,text){
   pre.append(code);panel.append(bar,pre);body.append(panel)
   start=match.index+match[0].length
  }
- body.append(text.slice(start))
+ appendProse(body,text.slice(start))
  const actions=document.createElement('div')
  actions.append(copyControl('Copy reply',text),voice.control(text))
  body.append(actions)
@@ -517,6 +684,7 @@ function voiceControls(field,allowMic){
  const input=$(field), bar=document.createElement('div'), status=document.createElement('span')
  bar.className='voiceBar'
  status.setAttribute('role','status')
+ bar.setAttribute('aria-label','Voice controls')
  const button=(title,action)=>{
   const b=document.createElement('button')
   b.type='button';b.textContent=title;b.onclick=action
@@ -525,7 +693,10 @@ function voiceControls(field,allowMic){
  const synth=window.speechSynthesis, Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
  synth?.getVoices()
  let active=null,auto=false,serial=0,speaking=false,consented=false
- const sayStatus=text=>status.textContent=text
+ const sayStatus=text=>{
+  status.textContent=text
+  bar.dataset.phase=speaking?'speaking':active?'listening':waiting?'waiting':'idle'
+ }
  const label=allowMic&&Recognition?'Dictate':'Device dictation'
  const dictate=button(label,listen)
  const read=button('Speak replies',()=>{
@@ -535,10 +706,71 @@ function voiceControls(field,allowMic){
   read.setAttribute('aria-pressed',String(auto))
  })
  read.setAttribute('aria-pressed','false')
- const halt=button('Stop audio',stop)
+ const halt=button('Stop audio',()=>end())
  halt.hidden=true
  bar.append(dictate,read,halt,status)
  input.after(bar)
+ let loop=false,waiting=false,reply='',timerId,submitting=false,quiet=0
+ const send=$(field==='text'?'send':'build')
+ const hands=button('Voice mode',()=>{
+  if(loop){end();return}
+  if(!Recognition||!allowMic)return sayStatus('Speech recognition unavailable. Try Chrome or device dictation.')
+  if(!localVoice())return unavailable()
+  if(!ready())return sayStatus('Choose an available agent and clear your draft and attachments first.')
+  if(!window.confirm('Start hands-free voice? Each spoken turn sends automatically after a short pause. Agents can edit the selected project. Your browser may process audio online. Use a quiet location. Escape ends voice mode.'))return
+  stop();loop=true;quiet=0;consented=true
+  hands.textContent='End voice';hands.setAttribute('aria-pressed','true')
+  dictate.disabled=read.disabled=true
+  listen()
+ })
+ hands.setAttribute('aria-pressed','false')
+ const interrupt=button('Interrupt',()=>{if(loop&&speaking){stop();resume()}})
+ interrupt.hidden=true
+ bar.prepend(hands,interrupt)
+ function ready(){
+  return !document.hidden&&!input.disabled&&!send.disabled&&!input.value.trim()&&
+   (field==='text'||(!busy&&!reading&&!draftsFiles.length&&$('project').value.trim()&&!$('workspace').hidden))
+ }
+ function end(reason=''){
+  loop=waiting=submitting=false;reply='';clearTimeout(timerId);stop()
+  hands.textContent='Voice mode';hands.setAttribute('aria-pressed','false')
+  dictate.disabled=read.disabled=false
+  if(typeof reason==='string')sayStatus(reason)
+ }
+ function resume(){
+  if(!loop)return
+  if(!ready())return end('Voice paused. Check the draft and account selection.')
+  sayStatus('Ready for your next turn…')
+  timerId=setTimeout(()=>{if(loop&&ready())listen();else end()},450)
+ }
+ function submit(){
+  const draft=input.value
+  if(!draft.trim())return resume()
+  if(/^(end voice|stop listening|end voice mode)[.!?]?$/i.test(draft.trim())){
+   input.value='';return end('Voice mode ended.')
+  }
+  sayStatus('Sending in 2 seconds · Esc to keep draft')
+  timerId=setTimeout(()=>{
+   if(!loop||document.hidden||send.disabled||input.value!==draft||input.disabled||
+      (field!=='text'&&(busy||reading||draftsFiles.length||$('workspace').hidden)))return end('Draft kept for review.')
+   submitting=true;send.click();submitting=false
+   if(!waiting)end('Check your draft before sending.')
+  },2000)
+ }
+ function sent(){
+  if(!loop||!submitting)return end()
+  waiting=true;reply='';stop()
+  sayStatus(field==='text'?'Waiting for host approval…':'Waiting for agent…')
+ }
+ function done(){
+  if(!loop||!waiting)return
+  waiting=false
+  if(!reply)return end('No reply available. Check the conversation.')
+  play(reply)
+ }
+ input.addEventListener('input',e=>{if(loop&&e.isTrusted)end('Draft kept for review.')})
+ for(const key of ['mode','project','pickFiles'])$(key)?.addEventListener('change',()=>{if(loop)end()})
+
  function localVoice(){
   const voices=synth?.getVoices().filter(v=>v.localService)||[]
   const lang=navigator.language.split('-')[0]
@@ -550,23 +782,23 @@ function voiceControls(field,allowMic){
   const r=active;active=null
   if(r)r.abort()
   if(speaking)synth.cancel()
-  speaking=false;halt.hidden=true;dictate.textContent=label;sayStatus('')
+  speaking=false;interrupt.hidden=halt.hidden=true;dictate.textContent=label;sayStatus('')
  }
  function play(text){
   stop()
   const voice=localVoice()
-  if(!voice)return unavailable()
+  if(!voice){end();return unavailable()}
   const words=text.replace(/^```[^\n]*\n[\s\S]*?^```/gm,' Code block skipped. ').replace(/https?:\/\/\S+/g,' link ').replace(/[*#`]/g,'')
   const parts=words.match(/.{1,180}(?:\s|$)|.{1,180}/g)||[]
   const id=serial
   function next(){
    if(id!==serial)return
-   if(!parts.length)return stop()
+   if(!parts.length){stop();return resume()}
    const phrase=new SpeechSynthesisUtterance(parts.shift())
    phrase.voice=voice;phrase.lang=voice.lang
    phrase.onend=next
-   phrase.onerror=()=>{if(id===serial){stop();sayStatus('Playback unavailable. Try Read aloud.')}}
-   speaking=true;halt.hidden=false;sayStatus('Speaking…')
+   phrase.onerror=()=>{if(id===serial){end();sayStatus('Playback unavailable. Try Read aloud.')}}
+   speaking=true;interrupt.hidden=!loop;halt.hidden=loop;sayStatus('Speaking…')
    synth.speak(phrase)
   }
   next()
@@ -592,21 +824,75 @@ function voiceControls(field,allowMic){
      if(!row.isFinal){interim+=t;continue}
      if(!t)continue
      const value=input.value+((input.value&&!/\s$/.test(input.value))?' ':'')+t
-     if(value.length>input.maxLength){stop();sayStatus('Message too long. Shorten it and try again.');return}
+     if(value.length>input.maxLength){end();sayStatus('Message too long. Shorten it and try again.');return}
      result=true;input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))
     }
     sayStatus(interim||'Review the draft before sending.')
    }
-   r.onerror=()=>{if(active===r){stop();sayStatus(fallback)}}
-   r.onend=()=>{if(active===r){active=null;dictate.textContent=label;sayStatus(result?'Review the draft before sending.':'No speech detected. Try again.');input.focus()}}
+   r.onerror=e=>{
+    if(active!==r)return
+    if(loop&&e.error==='no-speech'&&++quiet<3){stop();return resume()}
+    end(e.error==='not-allowed'?'Microphone blocked. Check site permissions.':fallback)
+   }
+   r.onend=()=>{
+    if(active!==r)return
+    active=null;dictate.textContent=label
+    if(loop){
+     if(result){quiet=0;submit()}
+     else if(++quiet<3)resume()
+     else end('Voice ended after silence.')
+     return
+    }
+    sayStatus(result?'Review the draft before sending.':'No speech detected. Try again.');input.focus()
+   }
    dictate.textContent='Finish dictation';sayStatus('Listening…');r.start()
-  }catch{stop();sayStatus(fallback)}
+  }catch{end(fallback)}
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
- window.addEventListener('pagehide',stop)
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(active||speaking))stop()})
- return {stop,reset(){stop();auto=false;read.setAttribute('aria-pressed','false')},
-  answer(text){if(auto&&!document.hidden)play(text)},
-  control(text){const b=button('Read aloud',()=>play(text));b.className='copyAction';return b}}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)end()})
+ window.addEventListener('pagehide',end)
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(loop||active||speaking))end()})
+ return {stop:end,sent,done,reset(){end();auto=false;read.setAttribute('aria-pressed','false')},
+  answer(text){if(loop&&waiting){reply=text;return}if(auto&&!document.hidden)play(text)},
+  control(text){const b=button('Read aloud',()=>{end();play(text)});b.className='copyAction';return b}}
 }
 const voice=voiceControls('message',true)
+
+const chromeControl=el('button','Claude in Chrome')
+chromeControl.hidden=true
+chromeControl.title='Open the Claude Code browser integration menu'
+chromeControl.onclick=()=>{
+ if(current()?.kind!=='claude'||!terms.get(id)||terms.get(id).login)return
+ if(confirm('Open /chrome in this Claude terminal? Browser access can include signed-in websites. Review the extension permissions before connecting.'))issue('/chrome')
+}
+$('usage').after(chromeControl)
+
+function activityPanel(body,previous){
+ const panel=document.createElement('details'),head=document.createElement('summary')
+ const list=document.createElement('ol'),grip=document.createElement('button')
+ panel.className='taskTrace';grip.type='button';grip.className='traceGrip'
+ grip.setAttribute('aria-label','Resize activity with drag or arrow keys')
+ grip.title='Drag to resize · ↑ ↓'
+ panel.append(head,list,grip);body.before(panel)
+ const resize=h=>{list.style.height=Math.max(68,Math.min(innerHeight*.45,h))+'px'}
+ let drag
+ grip.onpointerdown=e=>{drag=[e.clientY,list.offsetHeight];grip.setPointerCapture(e.pointerId)}
+ grip.onpointermove=e=>{if(drag&&grip.hasPointerCapture(e.pointerId))resize(drag[1]+e.clientY-drag[0])}
+ grip.onlostpointercapture=()=>drag=null
+ grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();resize(list.offsetHeight+(e.key==='ArrowUp'?-28:28))}}
+ let count=0
+ function add(step){
+  const row=document.createElement('li'),time=document.createElement('time')
+  time.textContent=new Date(step.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  row.append(time,step.label);list.append(row)
+  if(++count>80)list.firstChild.remove()
+  head.textContent=step.label+' · '+count
+  if(panel.open)list.scrollTop=list.scrollHeight
+ }
+ function finish(label){
+  panel.dataset.live='false'
+  head.textContent=label+' · '+count+' events'
+ }
+ if(previous?.length){previous.forEach(add);finish('Activity')}
+ else{panel.dataset.live='true';head.textContent='Working · View activity'}
+ return {add,finish}
+}

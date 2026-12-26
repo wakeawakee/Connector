@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.3.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.4.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -65,7 +65,7 @@ Keep this terminal open. Press Ctrl+C to stop.
 
 Click **[http://127.0.0.1:4327](http://127.0.0.1:4327)** on the same computer. Some terminals require Ctrl+click or ⌘+click. You can also paste the URL into a browser. Use one dashboard tab.
 
-**Restart** by running the same installation command again. It launches the existing installation and preserves your data. It does not update an older installation. To restart without fetching the installer, use the local commands below.
+**Update Personal** by finishing active work, stopping the server with Ctrl+C and running the installation command again. It checks the published version, verifies the new application before swapping folders and keeps the prior app as a backup. Your profiles and chats stay in a separate data directory. Registered Mac owner installations reopen in place and are maintained separately. To restart without fetching the installer, use the local commands below.
 
 <details>
 <summary>Local launch and login diagnostics</summary>
@@ -123,13 +123,14 @@ Limits refresh periodically while the dashboard is open. Connector calls Claude 
 
 ## Attach a document or screenshot
 
-Click **Attach**, drop files on the composer, or paste a screenshot. Review the filenames and click **×** to remove anything you did not intend to send. Add a question before choosing **Send**.
+Click **Attach files**, drop files on the composer, or paste a screenshot. Click a file chip to preview the extracted text or image before sending and click **×** to remove anything you did not intend to send. Add a question before choosing **Send**.
 
 > Compare the attached product brief with this repository. List missing requirements and cite the relevant PDF pages and source files.
 
 | Format | Limits and behavior |
 | --- | --- |
-| Text PDF | Up to 100 pages and 10 MB per file. Text is extracted in your browser. For scans or diagrams, use OCR or attach a screenshot. |
+| Text PDF | Choose a range of up to 100 pages from a PDF up to 10 MB. The browser extracts text and labels pages that have no readable text. |
+| PDF scans, diagrams and charts | Choose **Page images** and select the relevant pages. Each selected page uses one image slot and shares the 480 KB message budget. Check legibility in preview. This mode sends images, without local OCR. |
 | UTF-8 text, code, JSON, CSV, Markdown | Up to 45,000 extracted characters across five files. The whole prompt including encoded file text must fit 50,000 characters. |
 | PNG or JPEG | Up to 480 KB total. The image is available for this request only. Attach it again if the next agent needs the original. |
 
@@ -139,7 +140,19 @@ Text attachments become part of saved chat history and can reach later agents. I
 
 In the chat composer, choose **Dictate**, allow speech recognition if you want it, and speak one request. Check the draft before pressing **Send**. Your browser may send speech to its recognition provider. For device dictation, focus the message box and use the Mac Dictation key, Windows + H, or the microphone on your keyboard. Availability and accuracy depend on your browser, language and device settings.
 
-Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. They do not open a continuous voice call.
+Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. After a two-second pause, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
+
+## Find and reuse earlier work
+
+Use **Search chats** to find a title or project directory. Choose **Edit as new prompt** to revise an earlier message in the composer without overwriting chat history. Reattach any files needed for the new turn.
+
+## Follow an agent’s work
+
+Web links, Markdown links and local preview URLs in replies open in a separate tab. Check the destination before opening it. Commands inside fenced code stay plain text.
+
+Click the activity line under the agent name to show timestamped actions. Drag its lower edge or focus the handle and use the arrow keys to resize. The panel shows up to 80 recent events per reply. It omits raw commands, file paths, tool output and private reasoning. Use **Open terminal** for native CLI interactions.
+
+For Claude’s browser integration, open a signed-in Claude terminal and choose **Claude in Chrome** to run `/chrome`. Review permissions in the native CLI. This requires the [Claude browser extension and a supported subscription](https://code.claude.com/docs/en/chrome). Browser access stays separate from the main chat.
 
 ## Switch without starting over
 

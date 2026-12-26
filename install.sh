@@ -60,12 +60,6 @@ if [ "$(uname -s)" = Darwin ] && [ -f "$registration" ] && [ "${CONNECTOR_PERSON
 fi
 app="$HOME/.connector-personal-app"
 runtime="$HOME/.connector-node-v24.24.0"
-if [ -e "$app" ]; then
-  if [ -x "$runtime/bin/node" ]; then exec "$runtime/bin/node" "$app/personal.mjs"; fi
-  if command -v node >/dev/null; then exec node "$app/personal.mjs"; fi
-  echo "Existing installation found without its runtime. No files were replaced." >&2
-  exit 1
-fi
 case "$(uname -s)-$(uname -m)" in
  Darwin-arm64) platform=darwin-arm64; digest=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14;;
  Darwin-x86_64) platform=darwin-x64; digest=584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272;;

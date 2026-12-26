@@ -131,20 +131,29 @@ ws.on('connection',c=>{
      if(current.dev!==identity.dev||current.ino!==identity.ino||fs.realpathSync(cwd)!==cwd)throw Error('Project changed. Stopping.')
      attempted.add(p.id)
      emit({chat:'agent',name:p.name,role})
+     const steps=[]
+     function activity(label){
+      const step={label,at:Date.now()}
+      steps.push(step);if(steps.length>80)steps.shift()
+      emit({chat:'activity',step})
+     }
+     activity('Started '+role.toLowerCase())
      p.prompts++;save();refresh()
      try{
-      const text=await run(p,path.join(root,p.id),cwd,prompt+continuation(notes),readOnly,controller.signal,text=>emit({chat:'progress',text}),images)
-      chat.messages.push({name:p.name+' · '+role,text});store()
+      const text=await run(p,path.join(root,p.id),cwd,prompt+continuation(notes),readOnly,controller.signal,text=>emit({chat:'progress',text}),images,activity)
+      activity('Response ready')
+      chat.messages.push({name:p.name+' · '+role,text,steps});store()
       emit({chat:'answer',text});update(p,true)
       return {text,p}
      }catch(e){
       if(!e.limited||controller.signal.aborted)throw e
+      activity('Usage limit reached')
       blocked.set(p.id,Date.now()+120000)
       readings.set(p.id,{state:'Limit reached'});refresh()
       if(e.started){
        const info=e.message+' '+role+' interrupted. Inspect existing edits before continuing.'+(e.detail?'\n'+e.detail:'')
        notes=(notes+'\n'+info).slice(-8000)
-       chat.messages.push({name:'Connector · Checkpoint',text:info});store()
+       chat.messages.push({name:'Connector · Checkpoint',text:info,steps});store()
       }
       const eligible=profiles.filter(a=>!attempted.has(a.id)&&!team.some(t=>t.id===a.id))
       const [next]=route(eligible.map(a=>({...a,quota:readings.get(a.id)})),mode==='team'?'auto':mode)
