@@ -20,7 +20,13 @@ jobs:
           import subprocess as sp, sys, time, urllib.request, pathlib, os, base64, tempfile
           win = sys.platform == 'win32'
           base = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/install.'
-          source = urllib.request.urlopen(base + ('ps1' if win else 'sh')).read().decode()
+          for attempt in range(4):
+              try:
+                  source = urllib.request.urlopen(base + ('ps1' if win else 'sh'), timeout=30).read().decode()
+                  break
+              except (urllib.error.URLError, TimeoutError):
+                  if attempt == 3: raise
+                  time.sleep(2 ** attempt)
           source = source.replace('refs/heads/main', os.environ['GITHUB_SHA']).replace('Connector-main', 'Connector-' + os.environ['GITHUB_SHA'])
           cmd = ['powershell.exe','-NoProfile','-OutputFormat','Text','-EncodedCommand',base64.b64encode(source.encode('utf-16le')).decode()] if win else ['sh','-c',source]
           home = pathlib.Path.home()
