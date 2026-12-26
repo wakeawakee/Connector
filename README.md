@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.4.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.4.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -141,6 +141,18 @@ Text attachments become part of saved chat history and can reach later agents. I
 In the chat composer, choose **Dictate**, allow speech recognition if you want it, and speak one request. Check the draft before pressing **Send**. Your browser may send speech to its recognition provider. For device dictation, focus the message box and use the Mac Dictation key, Windows + H, or the microphone on your keyboard. Availability and accuracy depend on your browser, language and device settings.
 
 Choose **Read aloud** under a reply, or enable **Speak replies** for automatic playback of new answers. Connector uses a local speech voice and skips fenced code. Choose **Stop audio** or press Escape to interrupt. Voice controls use the current chat, repository and agent selection. For hands-free turns, choose **Voice mode** with an empty draft and no pending attachments. Confirm the prompt and speak. After a two-second pause, Connector sends the transcript to the selected agent, speaks the final answer, and listens again. **Interrupt** stops playback for your next turn. **End voice**, Escape, or hiding the tab ends listening. This does not cancel a task already sent. Use **Stop** to cancel that task. Speech recognition and local playback require browser and OS support.
+
+## Projects and sessions
+
+1. Open **Projects** and enter the full path of a trusted repository. Existing conversations are grouped by their folder automatically.
+2. Choose **New session** beside a folder for a fresh chat in that project. Send the first message to save it. Sessions share files but have separate conversation histories.
+3. Click a saved session to reopen it with its previous agent selection. Unsaved project shortcuts live in the current browser.
+
+## Plugins and native terminals
+
+Choose **Plugins & tools**, select your signed-in profile, verify the project folder and open the terminal. Wait for the normal CLI prompt. The tools menu opens Codex `/plugins` or Claude `/plugin`, and `/mcp` for connected servers. Claude also offers `/chrome`. The CLI handles setup, login, permission checks and tool availability. A terminal already in use keeps its original folder.
+
+If your open chat and terminal use the same folder, **Insert recent chat into draft** adds up to four short excerpts (2,400 characters total) for you to review before sending. Files are not reattached. Local navigation and draft preparation make no model calls. Sending a draft, enabling tools, or running a review can consume subscription capacity. Plugins and browser permissions are not automatically passed into shared chat.
 
 ## Find and reuse earlier work
 
