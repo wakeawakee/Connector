@@ -79,6 +79,9 @@ function render(){
 }
 socket.onmessage=e=>{
  const m=JSON.parse(e.data)
+ if(m.speech){
+  requests.get(m.speech)?.(m);requests.delete(m.speech);return
+ }
  if(typeof m.reporting==='boolean'){
   $('reportActivity').checked=m.reporting
   $('reportActivity').disabled=false
@@ -710,7 +713,84 @@ function renderAnswer(body,text){
  body.append(actions)
 }
 
+let voiceSeq=0
+const requests=new Map()
+function requestSpeech(data){
+ return new Promise((resolve,reject)=>{
+  const id=++voiceSeq
+  const timer=setTimeout(()=>{requests.delete(id);reject(Error('Voice timed out. Retry.'))},180000)
+  requests.set(id,m=>{clearTimeout(timer);m.error?reject(Error(m.error)):resolve(m.text)})
+  post('speech',{id,data})
+ })
+}
+function localRecognizer(report){
+ let stopped=false,stream,ctx,node,source,watch,frames=[],loud=0,silence=0,started=false
+ function release(){
+  clearTimeout(watch)
+  stream?.getTracks().forEach(t=>t.stop())
+  node?.disconnect();source?.disconnect()
+  if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})
+ }
+ function abort(){stopped=true;release()}
+ const r={abort,stop:finish,start}
+ function fail(message){abort();r.onerror({message})}
+ async function finish(){
+  if(stopped)return
+  abort()
+  if(!started)return r.onerror({error:'no-speech'})
+  report('Transcribing on this device…')
+  const bytes=new Uint8Array(frames.length*640)
+  const view=new DataView(bytes.buffer)
+  let pos=0
+  for(const frame of frames)for(const v of frame){view.setInt16(pos,Math.round(Math.max(-1,Math.min(1,v))*32767),true);pos+=2}
+  frames=[]
+  let binary=''
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  try{
+   const text=await requestSpeech(btoa(binary))
+   if(text)r.onresult({resultIndex:0,results:[Object.assign([{transcript:text}],{isFinal:true})]})
+   r.onend()
+  }catch(e){fail(e.message)}
+ }
+ async function start(){
+  try{
+   ctx=new AudioContext()
+   await ctx.resume()
+   if(stopped)return
+   report('Preparing local English voice · first download 46 MB…')
+   await Promise.all([ctx.audioWorklet.addModule('/mic.js'),requestSpeech(null)])
+   if(stopped)return
+   report('Allow microphone access for localhost…')
+   stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   if(stopped)return release()
+   source=ctx.createMediaStreamSource(stream)
+   node=new AudioWorkletNode(ctx,'connector-mic')
+   report('Listening · speak now')
+   watch=setTimeout(()=>{if(!stopped)fail('No microphone audio. Check your input device.')},5000)
+   node.port.onmessage=({data})=>{
+    if(stopped)return
+    clearTimeout(watch)
+    frames.push(data)
+    let power=0
+    for(const v of data)power+=v*v
+    if(power/data.length>0.000064){loud++;silence=0}
+    else{silence++;if(!started&&silence>4)loud=0}
+    if(loud>=7&&!started){started=true;report('Hearing you · pause to finish')}
+    if(!started&&frames.length>=500)return finish()
+    if(started&&silence>=60)return finish()
+    if(frames.length>=1100){r.cutoff=true;return finish()}
+   }
+   source.connect(node);node.connect(ctx.destination)
+  }catch(e){
+   if(!stopped)fail(e.name==='NotAllowedError'?'Microphone blocked. Allow the microphone for localhost and your browser in system settings.':e.name==='NotFoundError'?'No microphone found. Check your input device.':e.message||'Microphone unavailable.')
+  }
+ }
+ return r
+}
+
 function voiceControls(field,allowMic){
+ const local=!!(window.AudioContext&&window.AudioWorkletNode&&navigator.mediaDevices?.getUserMedia)
+
  const input=$(field), bar=document.createElement('div'), status=document.createElement('span')
  bar.className='voiceBar'
  status.setAttribute('role','status')
@@ -727,7 +807,7 @@ function voiceControls(field,allowMic){
   status.textContent=text
   bar.dataset.phase=speaking?'speaking':active?'listening':waiting?'waiting':'idle'
  }
- const label=allowMic&&Recognition?'Dictate':'Device dictation'
+ const label=allowMic&&(local||Recognition)?'Dictate':'Device dictation'
  const dictate=button(label,listen)
  const read=button('Speak replies',()=>{
   if(auto){auto=false;stop()}
@@ -744,10 +824,9 @@ function voiceControls(field,allowMic){
  const send=$(field==='text'?'send':'build')
  const hands=button('Voice mode',()=>{
   if(loop){end();return}
-  if(!Recognition||!allowMic)return sayStatus('Speech recognition unavailable. Try Chrome or device dictation.')
-  if(!localVoice())return unavailable()
+  if((!local&&!Recognition)||!allowMic)return sayStatus('Speech recognition unavailable. Try Chrome or device dictation.')
   if(!ready())return sayStatus('Choose an available agent and clear your draft and attachments first.')
-  if(!window.confirm('Start hands-free voice? Each spoken turn sends automatically after a short pause. Agents can edit the selected project. Your browser may process audio online. Use a quiet location. Escape ends voice mode.'))return
+  if(!window.confirm('Start hands-free voice? Each spoken turn sends automatically after a short pause. Agents can edit the selected project. '+(local?'English audio stays on this device. First use downloads a 46 MB speech model.':'Your browser may process audio online.')+' Use a quiet location. Escape ends voice mode.'))return
   stop();loop=true;quiet=0;consented=true
   hands.textContent='End voice';hands.setAttribute('aria-pressed','true')
   dictate.disabled=read.disabled=true
@@ -770,7 +849,7 @@ function voiceControls(field,allowMic){
  function resume(){
   if(!loop)return
   if(!ready())return end('Voice paused. Check the draft and account selection.')
-  sayStatus('Ready for your next turn…')
+  sayStatus(localVoice()?'Ready for your next turn…':'Text replies only · no local playback voice')
   timerId=setTimeout(()=>{if(loop&&ready())listen();else end()},450)
  }
  function submit(){
@@ -817,7 +896,10 @@ function voiceControls(field,allowMic){
  function play(text){
   stop()
   const voice=localVoice()
-  if(!voice){end();return unavailable()}
+  if(!voice){
+   if(loop){sayStatus('Text reply only · no local voice installed');return resume()}
+   end();return unavailable()
+  }
   const words=text.replace(/^```[^\n]*\n[\s\S]*?^```/gm,' Code block skipped. ').replace(/https?:\/\/\S+/g,' link ').replace(/[*#`]/g,'')
   const parts=words.match(/.{1,180}(?:\s|$)|.{1,180}/g)||[]
   const id=serial
@@ -839,11 +921,11 @@ function voiceControls(field,allowMic){
   stop()
   input.focus()
   const fallback='Use device dictation here. Mac: Dictation key. Windows: Win + H. Mobile: keyboard mic.'
-  if(!allowMic||!Recognition){sayStatus(fallback);return}
-  if(!consented&&!window.confirm('Use browser dictation? Your browser may send audio to its speech service. Review the transcript before sending.'))return
+  if(!allowMic||(!local&&!Recognition)){sayStatus(fallback);return}
+  if(!consented&&!window.confirm(local?'Use English dictation on this computer? First use downloads a 46 MB model. Audio stays local. Review the text before sending.':'Use browser dictation? Your browser may send audio to its speech service. Review the transcript before sending.'))return
   consented=true
   try{
-   const r=active=new Recognition()
+   const r=active=local?localRecognizer(text=>{if(active===r)sayStatus(text)}):new Recognition()
    r.lang=navigator.language;r.interimResults=true;r.continuous=false
    let result=false
    r.onresult=e=>{
@@ -862,12 +944,13 @@ function voiceControls(field,allowMic){
    r.onerror=e=>{
     if(active!==r)return
     if(loop&&e.error==='no-speech'&&++quiet<3){stop();return resume()}
-    end(e.error==='not-allowed'?'Microphone blocked. Check site permissions.':fallback)
+    end(e.message||(e.error==='not-allowed'?'Microphone blocked. Check site permissions.':fallback))
    }
    r.onend=()=>{
     if(active!==r)return
     active=null;dictate.textContent=label
     if(loop){
+     if(r.cutoff)return end('22-second limit reached. Review the draft before sending.')
      if(result){quiet=0;submit()}
      else if(++quiet<3)resume()
      else end('Voice ended after silence.')

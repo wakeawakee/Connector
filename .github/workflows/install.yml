@@ -50,7 +50,7 @@ jobs:
                       break
                   except OSError: time.sleep(1)
               else: raise TimeoutError('No dashboard')
-              for asset in ['app.js','router.mjs','style.css','pdf.mjs','pdf.worker.mjs','term.js','fit.js']:
+              for asset in ['app.js','mic.js','router.mjs','style.css','pdf.mjs','pdf.worker.mjs','term.js','fit.js']:
                   with urllib.request.urlopen('http://127.0.0.1:4327/'+asset,timeout=8) as page:
                       if page.status != 200 or not page.read(8): raise RuntimeError('Missing asset '+asset)
               sp.run([node,'--input-type=module','-e',"""
@@ -59,13 +59,23 @@ jobs:
                 import WebSocket from 'ws'
                 import assert from 'node:assert/strict'
                 const origin='http://127.0.0.1:4327'
+                import {createHash} from 'node:crypto'
+                const sample=await fetch('https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small/resolve/808a1d9d688b060b008b4fb50817e0b1cb51e572/test_wavs/0.wav')
+                const wav=Buffer.from(await sample.arrayBuffer())
+                assert.equal(createHash('sha256').update(wav).digest('hex'),'6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f')
                 await new Promise((resolve,reject)=>{
                   const client=new WebSocket('ws://127.0.0.1:4327/session',{origin})
                   client.on('error',reject)
                   client.on('message',raw=>{
                     const data=JSON.parse(raw)
-                    if(!('reporting' in data))return
-                    assert.equal(data.reporting,false)
+                    if('reporting' in data){
+                      assert.equal(data.reporting,false)
+                      client.send(JSON.stringify({op:'speech',id:1,data:null}))
+                    }
+                    if(!data.speech)return
+                    if(data.error)return reject(Error(data.error))
+                    if(data.speech===1)return client.send(JSON.stringify({op:'speech',id:2,data:wav.subarray(wav.indexOf('data')+8).toString('base64')}))
+                    assert.match(data.text,/early nightfall/i)
                     client.close()
                     resolve()
                   })
@@ -78,7 +88,7 @@ jobs:
                   })
                 }
                 process.exit(0)
-              """],cwd=app,check=True,timeout=60,stdout=log,stderr=sp.STDOUT)
+              """],cwd=app,check=True,timeout=250,stdout=log,stderr=sp.STDOUT)
           except Exception as exc:
               log.seek(0)
               tail = log.read().decode(errors="replace")[-3000:]

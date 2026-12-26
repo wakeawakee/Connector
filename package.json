@@ -1,6 +1,6 @@
 {
   "name": "connector-personal",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "A local workspace for Codex and Claude Code with separate subscription profiles.",
   "main": "personal.mjs",
   "scripts": {
@@ -17,6 +17,7 @@
     "@xterm/xterm": "^6.0.0",
     "node-pty": "npm:@lydell/node-pty@1.2.0-beta.19",
     "pdfjs-dist": "6.5.438",
+    "sherpa-onnx-node": "2.0.4",
     "ws": "^8.23.4"
   },
   "private": true,
@@ -27,6 +28,8 @@
     "limits.mjs",
     "personal.mjs",
     "profiles.mjs",
+    "speech.mjs",
+    "public/mic.js",
     "public/app.js",
     "public/index.html",
     "public/router.mjs",

@@ -1,3 +1,4 @@
+import {speechHandler} from './speech.mjs'
 import {pickFolder} from './folder-picker.mjs'
 import {planResume,duePlan} from './scheduler.mjs'
 import {continuation} from './recovery.mjs'
@@ -35,7 +36,8 @@ function save(){
  fs.writeFileSync(db+'.tmp',JSON.stringify(profiles),{mode:0o600})
  fs.renameSync(db+'.tmp',db)
 }
-const assets={'/pdf.mjs':'node_modules/pdfjs-dist/build/pdf.min.mjs','/pdf.worker.mjs':'node_modules/pdfjs-dist/build/pdf.worker.min.mjs','/router.mjs':'public/router.mjs','/':'public/index.html','/app.js':'public/app.js','/style.css':'public/style.css','/term.js':'node_modules/@xterm/xterm/lib/xterm.js','/fit.js':'node_modules/@xterm/addon-fit/lib/addon-fit.js','/term.css':'node_modules/@xterm/xterm/css/xterm.css'}
+const speech=speechHandler(root)
+const assets={'/mic.js':'public/mic.js','/pdf.mjs':'node_modules/pdfjs-dist/build/pdf.min.mjs','/pdf.worker.mjs':'node_modules/pdfjs-dist/build/pdf.worker.min.mjs','/router.mjs':'public/router.mjs','/':'public/index.html','/app.js':'public/app.js','/style.css':'public/style.css','/term.js':'node_modules/@xterm/xterm/lib/xterm.js','/fit.js':'node_modules/@xterm/addon-fit/lib/addon-fit.js','/term.css':'node_modules/@xterm/xterm/css/xterm.css'}
 const server=http.createServer((req,res)=>{
  const file=Object.hasOwn(assets,req.url)&&assets[req.url]
  if(req.headers['cf-connecting-ip']||req.headers['x-forwarded-for']||req.headers.host!==host||!file)return res.writeHead(404).end()
@@ -234,6 +236,9 @@ ws.on('connection',c=>{
  c.on('message',raw=>{
  try{
  const {op,id,kind,chrome,folder,data,cols,rows,mode,ids,verify,images}=JSON.parse(raw)
+ if(op==='speech'&&Number.isSafeInteger(id)){
+  return speech(data).then(text=>send(c,{speech:id,text})).catch(e=>send(c,{speech:id,error:e.message}))
+ }
  if(op==='pickFolder'){
   return pickFolder().then(folder=>send(c,{pickedFolder:folder})).catch(e=>send(c,{pickedFolder:'',error:e.message}))
  }
