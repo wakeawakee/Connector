@@ -1,6 +1,63 @@
 #!/bin/sh
 set -eu
 umask 077
+# A registered Mac owner workspace has its own server and data directory.
+# Never import credentials into Personal or start two writers for this workspace.
+owner="$HOME/.connector-local"
+registration="$owner/owner-directory"
+if [ "$(uname -s)" = Darwin ] && [ -f "$registration" ] && [ "${CONNECTOR_PERSONAL_ONLY:-0}" != 1 ]; then
+  fail_owner() {
+    echo "Connector could not safely open the registered workspace. $1" >&2
+    echo "Your data was left in place. Check the original Connector installation." >&2
+    exit 1
+  }
+  check_owner_path() {
+    [ ! -L "$1" ] && [ "$(stat -f %u "$1")" = "$(id -u)" ] &&
+      [ $((0$(stat -f %Lp "$1") & 022)) -eq 0 ] || fail_owner "Check file ownership and permissions."
+  }
+  check_owner_path "$owner"
+  check_owner_path "$registration"
+  IFS= read -r location < "$registration" || fail_owner "Invalid workspace registration."
+  case "$location" in "$HOME"/*) ;; *) fail_owner "Invalid application path.";; esac
+  [ "$(cd "$location" && pwd -P)" = "$location" ] || fail_owner "The application moved."
+  check_owner_path "$location"
+  check_owner_path "$location/server.mjs"
+  [ -f "$owner/profiles.json" ] && [ -d "$owner/chats" ] && [ -f "$location/public/index.html" ] ||
+    fail_owner "The application or data directory is incomplete."
+  url=http://127.0.0.1:4317
+  owner_ready() {
+    curl -q --noproxy '*' --max-time 2 -fs "$url/" | cmp -s - "$location/public/index.html"
+  }
+  show_owner() {
+    echo "Existing Connector workspace"
+    echo "$url"
+    if lsof -nP -iTCP:4317 -sTCP:ESTABLISHED >/dev/null 2>&1; then
+      echo "Use the dashboard tab that is already connected."
+    else
+      open "$url" || echo "Open the link above in your browser."
+    fi
+  }
+  if owner_ready; then
+    show_owner
+    exit 0
+  fi
+  if lsof -nP -iTCP:4317 -sTCP:LISTEN >/dev/null 2>&1; then
+    fail_owner "Port 4317 is already in use."
+  fi
+  cd "$location"
+  export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS:$PATH"
+  export CONNECTOR_HOME="$owner" CONNECTOR_PORT=4317 CONNECTOR_SHARE=0
+  command -v node >/dev/null || fail_owner "Node.js is unavailable."
+  echo "Starting your local workspace. Keep this terminal open."
+  (
+    for attempt in 1 2 3 4 5 6 7 8 9 10; do
+      if owner_ready; then show_owner; exit 0; fi
+      sleep 1
+    done
+    echo "Dashboard startup timed out. Check the server output." >&2
+  ) </dev/null &
+  exec node server.mjs
+fi
 app="$HOME/.connector-personal-app"
 runtime="$HOME/.connector-node-v24.24.0"
 if [ -e "$app" ]; then

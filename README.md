@@ -53,7 +53,9 @@ These commands execute code from this repository. Review the [shell installer](i
 
 ### Open the dashboard
 
-Wait for this message.
+**Returning Mac owners** — If your Mac has a registered owner installation, the shell command reopens [your existing workspace on port 4317](http://127.0.0.1:4317). It uses your original profiles and chats in place. If the server was stopped, it starts locally with web sharing off. If another tab is connected, use that tab. Closing the last dashboard during a task stops the task.
+
+**New installations** — Wait for this message.
 
 ```text
 Connector is ready. Open your local dashboard.
