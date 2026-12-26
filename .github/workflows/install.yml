@@ -1,0 +1,53 @@
+name: Desktop install
+on:
+  push:
+    branches: [main]
+    paths: ['*.mjs', 'package*.json', 'install.*', 'public/**', '.github/workflows/install.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - name: Install in a clean runner and check the local dashboard
+        shell: python
+        run: |
+          import subprocess as sp, sys, time, urllib.request, pathlib, os
+          win = sys.platform == 'win32'
+          base = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/install.'
+          source = urllib.request.urlopen(base + ('ps1' if win else 'sh')).read().decode()
+          source = source.replace('refs/heads/main', os.environ['GITHUB_SHA']).replace('Connector-main', 'Connector-' + os.environ['GITHUB_SHA'])
+          cmd = ['powershell.exe','-NoProfile','-Command',source] if win else ['sh','-c',source]
+          home = pathlib.Path.home()
+          app = home / '.connector-personal-app'
+          node = home / '.connector-node-v24.24.0' / ('node.exe' if win else 'bin/node')
+          proc = sp.Popen(cmd)
+          try:
+              for i in range(540):
+                  if proc.poll() is not None: raise RuntimeError('Installer stopped early')
+                  try:
+                      with urllib.request.urlopen('http://127.0.0.1:4327/',timeout=2) as page:
+                          assert b'Connector Personal' in page.read()
+                      break
+                  except OSError: time.sleep(1)
+              else: raise TimeoutError('No dashboard')
+              sp.run([node,'--input-type=module','-e',"""
+                import pty from 'node-pty'
+                import {executable} from './runtime.mjs'
+                for(const k of ['codex','claude']){
+                  await new Promise((resolve,reject)=>{
+                    const p=pty.spawn(executable(k),['--version'],{cwd:process.cwd(),env:process.env})
+                    p.onData(data=>process.stdout.write(data))
+                    p.onExit(({exitCode})=>exitCode?reject(Error(k)):resolve())
+                  })
+                }
+              """],cwd=app,check=True,timeout=60)
+          finally:
+              if proc.poll() is None:
+                  if win: sp.run(['taskkill','/T','/F','/PID',str(proc.pid)])
+                  else: proc.terminate()
