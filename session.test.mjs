@@ -40,7 +40,7 @@ test('four pinned profiles share a conversation and project, review stays read-o
  mock.module('./limits.mjs',{exports:{profileEnv(){},checkCodex:quota,checkClaude:quota}})
  mock.module('./chat.mjs',{exports:{validateImages(){},async run(p,_,cwd,prompt,review){
   calls.push({id:p.id,cwd,prompt,review})
-  if(limited===true||limited===p.id)throw Object.assign(Error('Limit'),{limited:true})
+  if(limited===true||limited===p.id)throw Object.assign(Error('Limit'),{limited:true,started:true,detail:'partial work before limit'})
   return 'answer-'+p.id
  }}})
  await import('./server.mjs')
@@ -69,6 +69,8 @@ test('four pinned profiles share a conversation and project, review stays read-o
  send({op:'build',mode:'auto',ids:first.id,folder,data:'continue here'})
  await tick()
  assert.equal(calls.length,before+2)
+ assert.match(calls.at(-1).prompt,/partial work before limit/)
+ assert.match(calls.at(-1).prompt,/continue here/)
  assert.notEqual(calls.at(-1).id,first.id)
  assert.notEqual(calls.at(-1).id,'0')
  assert.equal(calls.at(-1).cwd,folder)

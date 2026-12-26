@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.2.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.3.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -124,7 +124,7 @@ Text attachments become part of saved chat history and can reach later agents. I
 
 On **Usage**, click **Use in chat** on an available profile to return to your conversation with that account selected. **Open terminal** starts a separate CLI session.
 
-If Codex 1 runs out, wait for the task to finish or stop it. In the same chat, open the agent menu, choose **Codex 2**, and send the next message. This also works from Claude 1 to Claude 2, or across providers. If a task stopped halfway, ask the next agent to inspect existing changes before continuing.
+For hands-free recovery choose **Auto** before sending. If you pinned Codex 1 and it runs out, switch manually. In the same chat, open the agent menu, choose **Codex 2**, and send the next message. This also works from Claude 1 to Claude 2, or across providers. If a task stopped halfway, ask the next agent to inspect existing changes before continuing.
 
 | Choice | What happens |
 | --- | --- |
@@ -134,7 +134,9 @@ If Codex 1 runs out, wait for the task to finish or stop it. In the same chat, o
 | Team | A builder works first. A second account reviews with read-only tools. |
 | Self-review · +1 | Adds one read-only request to the builder's account to check the answer and identify mistakes or unsupported claims. Team already includes review. |
 
-Automatic retry is limited to recognized quota errors **before work begins**. A pinned account never silently changes. Every extra review uses subscription capacity. Review improves the opportunity to catch errors, but cannot guarantee correctness.
+In **Auto**, a recognized subscription limit can switch accounts even after edits have started. Connector waits for the CLI to exit and starts the next eligible profile in the same folder and chat, with the request, recent conversation, attachments and a bounded progress checkpoint. Provider-only modes stay with that provider. A pinned profile stays pinned. Reviewers stay read-only.
+
+The next agent is asked to inspect files and avoid repeating completed work. Native agent memory and running processes cannot transfer. Check external actions such as deployments before retrying. Cancellation, unrelated errors or no eligible backup stop the task. Every extra review uses subscription capacity. Review improves the opportunity to catch errors, but cannot guarantee correctness.
 
 ### What carries over?
 

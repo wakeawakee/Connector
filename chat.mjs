@@ -1,3 +1,4 @@
+import {checkpoint} from './recovery.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -42,7 +43,8 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[]){
  }
  return await new Promise((resolve,reject)=>{
   const child=spawn(executable(p.kind),args,{cwd,env:profileEnv(p.kind,home),stdio:['pipe','pipe','ignore'],detached:process.platform!=='win32'})
-  let result='',failed=false,limited=false,work=false
+  let result='',failed=false
+  const record=checkpoint()
   function stop(){try{process.platform==='win32'?child.kill():process.kill(-child.pid,'SIGTERM')}catch{}}
   signal.addEventListener('abort',stop,{once:true})
   child.stdin.on('error',()=>{})
@@ -50,9 +52,8 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[]){
   createInterface({input:child.stdout}).on('line',line=>{
    try{
     const e=JSON.parse(line)
-    if(e.type?.startsWith('item.')||e.type==='user'||(e.type==='assistant'&&!e.error))work=true
-    if(e.type==='turn.failed'||e.is_error)failed=true
-    if(e.error==='rate_limit'||e.rate_limit_info?.status==='rejected'||(e.type==='turn.failed'&&/usage limit|quota exceeded|usage_limit_reached/i.test(e.error?.message)))limited=true
+    record.observe(e)
+    if(e.type==='turn.failed'||e.is_error||e.type==='assistant'&&e.error)failed=true
     const msg=eventText(p.kind,e)
     if(msg){result=msg;progress(msg)}
     else if(e.type==='item.started'||e.type==='assistant')progress(review?'Reviewing files…':'Working in your project…')
@@ -61,7 +62,8 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[]){
   child.on('close',code=>{
    signal.removeEventListener('abort',stop)
    if(signal.aborted)return reject(Error('Stopped. Check the project for partial changes.'))
-   if(limited&&!work&&!result)return reject(Object.assign(Error(p.name+' reached its usage limit before starting.'),{limited:true}))
+   const interruption=record.interruption(p.name)
+   if(interruption&&code!==null&&(code!==0||failed||!result))return reject(interruption)
    if(code||failed||!result)return reject(Error(p.name+' could not finish. Check sign-in, limits and permissions in its terminal. Changes may already exist.'))
    resolve(result)
   })
