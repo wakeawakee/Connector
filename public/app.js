@@ -820,7 +820,36 @@ function appendProse(body,source){
   }
  }
  let group
- for(const line of source.split(/\r?\n/)){
+ const lines=source.split(/\r?\n/)
+ const cells=line=>line.trim().replace(/^\||\|$/g,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))
+ for(let row=0;row<lines.length;row++){
+  const line=lines[row]
+  if(line.includes('|')&&lines[row+1]?.includes('|')){
+   const rule=cells(lines[row+1])
+   if(rule.length>1&&rule.every(c=>/^:?-{3,}:?$/.test(c))&&cells(line).length===rule.length){
+    group=null
+    const wrap=el('div','','replyTable'),table=document.createElement('table')
+    const add=(values,head)=>{
+     const tr=document.createElement('tr')
+     values.forEach((value,i)=>{
+      const cell=document.createElement(head?'th':'td')
+      if(head)cell.scope='col'
+      if(rule[i]?.endsWith(':'))cell.style.textAlign=rule[i].startsWith(':')?'center':'right'
+      inline(cell,value);tr.append(cell)
+     })
+     table.append(tr)
+    }
+    add(cells(line),true);row++
+    while(lines[row+1]?.includes('|')&&cells(lines[row+1]).length===rule.length)add(cells(lines[++row]),false)
+    wrap.append(table);body.append(wrap);continue
+   }
+  }
+  if(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)){group=null;body.append(document.createElement('hr'));continue}
+  if(/^>\s/.test(line)){
+   if(group?.localName!=='blockquote'){group=document.createElement('blockquote');body.append(group)}
+   else group.append('\n')
+   inline(group,line.slice(2));continue
+  }
   if(!line.trim()){group=null;continue}
   const part=line.match(/^\s{0,3}(#{1,6}|[-*+]|\d+\.)\s+(.+)$/)
   const kind=!part?'p':part[1][0]==='#'?'h3':part[1].endsWith('.')?'ol':'ul'
@@ -850,7 +879,17 @@ function renderAnswer(body,text){
  }
  appendProse(body,text.slice(start))
  const actions=document.createElement('div')
- actions.append(copyControl('Copy reply',text),voice.control(text))
+ const raw=el('button','Markdown','copyAction')
+ const source=el('pre','','replySource')
+ source.hidden=true
+ raw.onclick=()=>{
+  source.hidden=!source.hidden
+  source.textContent=source.hidden?'':text
+  for(const child of body.children)if(child!==actions&&child!==source)child.hidden=!source.hidden
+  raw.textContent=source.hidden?'Markdown':'Formatted'
+ }
+ body.append(source)
+ actions.append(copyControl('Copy reply',text),voice.control(text),raw)
  body.append(actions)
 }
 

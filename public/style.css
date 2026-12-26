@@ -353,3 +353,13 @@ header #heading{flex:1;min-width:0}
 #accountDock #accounts button small{grid-column:2;margin:0;color:#bbb;line-height:1.6}
 #accountDock #accounts small[data-low=true]{color:#ffad94}
 @media(max-width:760px){#accountDock{margin:0;padding:0;border:0}}
+
+.replyText .replyTable{overflow-x:auto;margin:12px 0;border:1px solid #8884;border-radius:12px}
+.replyText table{width:100%;border-collapse:collapse;font-size:.94em;text-align:left}
+.replyText :is(th,td){padding:10px 13px;vertical-align:top;min-width:90px;white-space:normal;overflow-wrap:anywhere}
+.replyText th{background:#8881;font-weight:600}
+.replyText tr+tr{border-top:1px solid #8883}
+.replyText blockquote{margin:12px 0;padding:4px 16px;border-left:3px solid #8888;white-space:pre-wrap}
+.replyText hr{border:0;border-top:1px solid #8884;margin:18px 0}
+.replyText pre.replySource{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,monospace}
+.replyText [hidden]{display:none!important}
