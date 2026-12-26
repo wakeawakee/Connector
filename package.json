@@ -1,6 +1,6 @@
 {
   "name": "connector-personal",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "A local workspace for Codex and Claude Code with separate subscription profiles.",
   "main": "personal.mjs",
   "scripts": {
@@ -27,6 +27,8 @@
     "claude-status.mjs",
     "limits.mjs",
     "personal.mjs",
+    "install.mjs",
+    "update.mjs",
     "profiles.mjs",
     "speech.mjs",
     "public/mic.js",

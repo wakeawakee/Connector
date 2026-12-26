@@ -9,11 +9,16 @@ import {createRequire} from 'node:module'
 
 if(Number(process.versions.node.split('.')[0])<24)throw Error('Install Node.js 24 or newer with npm.')
 if(!['darwin','linux','win32'].includes(process.platform))throw Error('Use macOS, Windows or Linux.')
-const src=fileURLToPath(new URL('.',import.meta.url))
+const src=process.argv[2]==="--source"?path.resolve(process.argv[3]):fileURLToPath(new URL('.',import.meta.url))
 const target=path.join(os.homedir(),'.connector-personal-app')
 const manifest=JSON.parse(fs.readFileSync(path.join(src,'package.json'),'utf8'))
 if(manifest.name!=='connector-personal'||!Array.isArray(manifest.files))throw Error('Use the extracted Personal package.')
 const updating=fs.existsSync(target)
+ async function checkIdle(){await new Promise((resolve,reject)=>{
+  const probe=net.createServer()
+  probe.once('error',()=>reject(Error('Port 4327 is busy. Finish active work and stop Personal with Ctrl+C before updating.')))
+  probe.listen(4327,'127.0.0.1',()=>probe.close(resolve))
+ })}
 let oldVersion
 if(updating){
  const stat=fs.lstatSync(target)
@@ -21,11 +26,7 @@ if(updating){
  const installed=JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8'))
  if(installed.name!==manifest.name||!/^\d+\.\d+\.\d+$/.test(installed.version))throw Error('Unknown installation. No files replaced.')
  oldVersion=installed.version
- await new Promise((resolve,reject)=>{
-  const probe=net.createServer()
-  probe.once('error',()=>reject(Error('Port 4327 is busy. Finish active work and stop Personal with Ctrl+C before updating.')))
-  probe.listen(4327,'127.0.0.1',()=>probe.close(resolve))
- })
+ await checkIdle()
  if(oldVersion.localeCompare(manifest.version,'en',{numeric:true})>=0){
   console.log('Using installed Connector '+oldVersion)
   process.exit(0)
@@ -57,6 +58,7 @@ try{
  execFileSync(process.execPath,['-e',"require('node-pty')"],{cwd:work})
  let backup
  if(updating){
+  await checkIdle()
   if(fs.lstatSync(target).isSymbolicLink()||JSON.parse(fs.readFileSync(path.join(target,'package.json'),'utf8')).version!==oldVersion)throw Error('Installation changed during update.')
   backup=work+'-previous'
   fs.renameSync(target,backup)

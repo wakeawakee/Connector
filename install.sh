@@ -85,4 +85,4 @@ tar -xzf "$work/app.tar.gz" -C "$work"
 "$runtime/bin/node" "$work/Connector-main/install.mjs"
 rm -rf "$work"
 trap - EXIT
-exec "$runtime/bin/node" "$app/personal.mjs"
+exec "$runtime/bin/node" "$app/personal.mjs" --no-update

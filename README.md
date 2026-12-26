@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.6.2** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.6.3** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -65,7 +65,15 @@ Keep this terminal open. Press Ctrl+C to stop.
 
 Click **[http://127.0.0.1:4327](http://127.0.0.1:4327)** on the same computer. Some terminals require Ctrl+click or ⌘+click. You can also paste the URL into a browser. Use one dashboard tab.
 
-**Update Personal** by finishing active work, stopping the server with Ctrl+C and running the installation command again. It checks the published version, verifies the new application before swapping folders and keeps the prior app as a backup. Your profiles and chats stay in a separate data directory. Registered Mac owner installations reopen in place and are maintained separately. To restart without fetching the installer, use the local commands below.
+### Automatic updates
+
+**Upgrading from 1.6.2 or earlier?** Finish your work, stop Personal with Ctrl+C and run the installation command above once more. This adds the updater. The installation command always fetches the current main branch.
+
+Starting with 1.6.3, the local launch commands below check GitHub for the latest successful Desktop install run on main. A higher version downloads automatically from that commit before the server starts. Only use automatic updates if you trust this repository to run code on your computer. GitHub receives ordinary download requests, including your IP address. The updater sends no chat content, project files or account credentials.
+
+- Connector checks dependencies and both agent executables before switching versions. Your previous app is kept as a backup. Profiles and chats stay in the separate `.connector-personal` directory.
+- If the check fails or you are offline, the installed version starts. An open session stays on its current version until you stop and relaunch it.
+- To skip the startup check, append `--no-update` to the local launch command or set `CONNECTOR_AUTO_UPDATE=0`. Registered Mac owner workspaces and source checkouts are maintained separately.
 
 <details>
 <summary>Local launch and login diagnostics</summary>

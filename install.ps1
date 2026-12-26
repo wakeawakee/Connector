@@ -44,5 +44,5 @@
   } finally {
     Remove-Item -LiteralPath $work -Recurse -Force
   }
-  & $node $entry
+  & $node $entry --no-update
 }
