@@ -237,5 +237,5 @@ server.listen(Number(host.split(':')[1]),'127.0.0.1',()=>{
  const url='http://'+host
  const link=process.stdout.isTTY && process.env.TERM!=='dumb'
   ? '\x1b]8;;'+url+'\x1b\\'+url+'\x1b]8;;\x1b\\' : url
- console.log('Connector is ready. Open your local dashboard.\n'+link+'\nKeep this terminal open. Press Ctrl+C to stop.')
+ console.log('Connector Personal v'+JSON.parse(fs.readFileSync(path.join(base,'package.json'),'utf8')).version+'\nConnector is ready. Open your local dashboard.\n'+link+'\nKeep this terminal open. Press Ctrl+C to stop.')
 })

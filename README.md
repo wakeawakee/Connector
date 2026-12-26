@@ -1,5 +1,7 @@
 # Connector Personal
 
+**v1.1.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
 [Install](#install-in-one-command) · [Connect accounts](#connect-your-accounts) · [Try a project](#your-first-project) · [Switch profiles](#switch-without-starting-over) · [Privacy](#where-your-data-goes) · [Troubleshooting](#troubleshooting)
@@ -21,7 +23,7 @@ Choose your operating system. Paste **one line** into a regular terminal and pre
 Open **Terminal** and run the following command.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wakeawakee/Connector/main/install.sh | sh
+curl -fsSL --retry 3 https://raw.githubusercontent.com/wakeawakee/Connector/main/install.sh | sh
 ```
 
 For x64 or ARM64 Macs and modern glibc Linux systems with curl, tar, and sha256sum or shasum. Minimal distributions may need these tools first.
@@ -89,7 +91,7 @@ Blue identifies Codex and orange identifies Claude. The workspace meter shows th
 | Red | 15% or less remains |
 | Usage pending | No reading is available. Sign-in can still be valid. |
 
-Codex limits refresh periodically. Claude may report a snapshot after an interactive terminal response. Windows does not currently collect automatic Claude snapshots. Try **Check usage** in a signed-in Claude terminal. Refresh reads the last available snapshot.
+Limits refresh periodically while the dashboard is open. Connector calls Claude Code’s built-in `/usage` and accepts recognized zero-turn reports. If a reading is unavailable, Connector falls back to a terminal snapshot where supported. Use **Check usage** in a signed-in Claude terminal to confirm pending or stale readings.
 
 ## Your first project
 

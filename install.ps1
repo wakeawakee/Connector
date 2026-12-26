@@ -1,5 +1,16 @@
 & {
   $ErrorActionPreference = 'Stop'
+  function Receive-ConnectorDownload([string]$Uri, [string]$OutFile) {
+    for ($attempt = 0; $attempt -lt 4; $attempt++) {
+      try {
+        Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile -TimeoutSec 180 -ErrorAction Stop
+        return
+      } catch {
+        if ($attempt -eq 3) { throw }
+        Start-Sleep -Seconds ([math]::Pow(2, $attempt))
+      }
+    }
+  }
   $app = Join-Path $HOME '.connector-personal-app'
   $runtime = Join-Path $HOME '.connector-node-v24.24.0'
   $node = Join-Path $runtime 'node.exe'
@@ -24,14 +35,14 @@
       Write-Host "Downloading Node.js for Windows $arch..."
       $name = "node-v24.24.0-win-$arch"
       $archive = Join-Path $work 'node.zip'
-      Invoke-WebRequest -UseBasicParsing -Uri "https://nodejs.org/dist/v24.24.0/$name.zip" -OutFile $archive
+      Receive-ConnectorDownload -Uri "https://nodejs.org/dist/v24.24.0/$name.zip" -OutFile $archive
       if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $digest) { throw 'Node.js checksum mismatch.' }
       [IO.Compression.ZipFile]::ExtractToDirectory($archive, $work)
       [IO.Directory]::Move((Join-Path $work $name), $runtime)
     }
     Write-Host 'Downloading Connector...'
     $source = Join-Path $work 'app.zip'
-    Invoke-WebRequest -UseBasicParsing -Uri 'https://codeload.github.com/wakeawakee/Connector/zip/refs/heads/main' -OutFile $source
+    Receive-ConnectorDownload -Uri 'https://codeload.github.com/wakeawakee/Connector/zip/refs/heads/main' -OutFile $source
     [IO.Compression.ZipFile]::ExtractToDirectory($source, $work)
     & $node (Join-Path $work 'Connector-main\install.mjs')
     if ($LASTEXITCODE -ne 0) { throw 'Connector installation failed.' }

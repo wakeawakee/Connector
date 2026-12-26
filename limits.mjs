@@ -50,8 +50,39 @@ export async function checkClaude(home){
  const auth=JSON.parse(stdout)
  const state=classifyClaude(auth)
  if(state!=='Awaiting response')return {state}
+ try{
+  const args=['-p','/usage','--output-format','json','--restricted','--strict-mcp-config','--tools','','--no-session-persistence']
+  const result=await promisify(execFile)(executable('claude'),args,{cwd:home,env:{...profileEnv('claude',home),TZ:'UTC'},timeout:15000})
+  const windows=claudeUsage(JSON.parse(result.stdout))
+  if(windows.length)return {state:'Connected',at:Date.now(),windows}
+ }catch{ /* Some CLI versions only expose interactive status snapshots. */ }
  const file=path.join(home,'connector-limits.json')
  if(!fs.existsSync(file))return {state:'Awaiting response'}
  const {windows,at}=JSON.parse(fs.readFileSync(file))
  return {state:'Snapshot',windows,at}
+}
+
+export function claudeUsage(report,now=Date.now()){
+ if(report?.num_turns!==0||report.is_error||typeof report.result!=='string')return []
+ const windows=[]
+ for(const [label,minutes] of [['Current session:',300],['Current week (all models):',10080]]){
+  const line=report.result.split(/\r?\n/).find(s=>s.startsWith(label))
+  const used=line?.slice(label.length).match(/^\s*(\d+(?:\.\d+)?)% used\b/i)
+  if(!used)continue
+  const w=windowInfo(minutes,Number(used[1]))
+  if(!w)continue
+  const reset=line.match(/resets ([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))? at (\d{1,2})(?::(\d{2}))?\s*(am|pm) \(UTC\)/i)
+  if(reset){
+   const [,month,day,yr,hr,min='0',ampm]=reset
+   const index='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').indexOf(month)
+   const year=Number(yr||new Date(now).getUTCFullYear())
+   const hour=Number(hr)%12+(ampm.toLowerCase()==='pm'?12:0)
+   const date=y=>Date.UTC(y,index,Number(day),hour,Number(min))
+   let ms=date(year)
+   if(!yr&&ms<now-300*86400000)ms=date(year+1)
+   if(index>=0&&hr>=1&&hr<=12&&min<60&&new Date(ms).getUTCDate()===Number(day)&&ms>now&&ms<=now+(minutes+2)*60000)w.reset=ms
+  }
+  windows.push(w)
+ }
+ return windows
 }
