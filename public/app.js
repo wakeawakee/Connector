@@ -175,7 +175,17 @@ socket.onmessage=e=>{
  if(m.dismissBrowser&&browserDialog?.dataset.nonce===m.dismissBrowser)browserDialog.close()
  if(m.browserRequest){
   const {nonce,tool,input}=m.browserRequest
-  const d=browserDialog=workspaceDialog('Allow this browser action?',browserInfo()+' · Requested action: '+tool.replace('mcp__claude-in-chrome__','')+' · Review the site, recipient and content. Only approve an action you requested.')
+  const action=tool.replace('mcp__claude-in-chrome__','')
+  const explanation=new Map([
+   ['tabs_context_mcp','Claude can see tab titles and addresses in its browser group.'+(input?.createIfEmpty?' It may open a tab if the group is empty.':'')],
+   ['tabs_create_mcp','Claude wants to open a new browser tab.'],
+   ['navigate','Check the destination and tab before Claude navigates.'],
+   ['read_page','Claude wants to inspect the page, including any private information shown there.'],
+   ['get_page_text','Claude wants to read text from the page, which may include private information.'],
+   ['select_browser','Check which device Claude will use for browser actions.']
+  ]).get(action)||'Check the site, recipient and content before allowing this action.'
+  const d=browserDialog=workspaceDialog('Allow this browser action?',explanation)
+  d.append(el('p',browserInfo()+' · Requested action: '+action))
   d.dataset.nonce=nonce
   const once=el('button','Allow once'),deny=el('button','Deny')
   let answer=false
