@@ -13,6 +13,48 @@ $('toggleNav').onclick=()=>{
  localStorage.setItem('collapsedNav',$('sidebar').hidden?'1':'0')
  window.dispatchEvent(new Event('resize'))
 }
+const divider=$('navResize')
+let navWidth=Number(localStorage.getItem('navWidth'))||248
+function fitNav(){
+ const max=Math.max(200,Math.min(480,window.innerWidth-540))
+ const width=Math.max(200,Math.min(max,navWidth))
+ $('sidebar').style.setProperty('--nav-width',width+'px')
+ divider.setAttribute('aria-valuemax',max)
+ divider.setAttribute('aria-valuenow',width)
+ divider.setAttribute('aria-valuetext',width+' pixels')
+}
+function resizeNav(value){
+ navWidth=value
+ fitNav()
+ navWidth=Number(divider.getAttribute('aria-valuenow'))
+}
+function saveNav(){
+ localStorage.setItem('navWidth',String(navWidth))
+ window.dispatchEvent(new Event('resize'))
+}
+fitNav()
+window.addEventListener('resize',fitNav)
+divider.onpointerdown=e=>{
+ if(e.button!==0||!e.isPrimary)return
+ divider.setPointerCapture(e.pointerId)
+ document.body.classList.add('sizingNav')
+}
+divider.onpointermove=e=>{
+ if(divider.hasPointerCapture(e.pointerId))resizeNav(e.clientX-$('sidebar').getBoundingClientRect().left)
+}
+divider.onlostpointercapture=()=>{
+ document.body.classList.remove('sizingNav')
+ saveNav()
+}
+divider.ondblclick=()=>{resizeNav(248);saveNav()}
+divider.onkeydown=e=>{
+ const width=Number(divider.getAttribute('aria-valuenow'))
+ const step=e.shiftKey?32:8
+ const keys={ArrowLeft:width-step,ArrowRight:width+step,Home:200,End:480,Enter:248}
+ if(!Object.hasOwn(keys,e.key))return
+ e.preventDefault()
+ resizeNav(keys[e.key]);saveNav()
+}
 function theme(value){
  document.documentElement.dataset.theme=value
  $('theme').textContent=value==='black'?'☀ White':'☾ Black'

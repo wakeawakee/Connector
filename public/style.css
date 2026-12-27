@@ -363,3 +363,14 @@ header #heading{flex:1;min-width:0}
 .replyText hr{border:0;border-top:1px solid #8884;margin:18px 0}
 .replyText pre.replySource{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 ui-monospace,monospace}
 .replyText [hidden]{display:none!important}
+
+#navResize{display:none}
+@media(min-width:761px){
+ #sidebar{width:var(--nav-width,248px)}
+ #sidebar:not([hidden])+#navResize{display:grid;place-items:center;position:relative;z-index:20;flex:0 0 10px;margin:0 -5px;align-self:stretch;cursor:col-resize;touch-action:none;outline:none}
+ #navResize:before{content:'';position:absolute;width:2px;inset-block:0;background:transparent}
+ #navResize:after{content:'';width:4px;height:36px;border-radius:4px;background:#8889}
+ #navResize:is(:hover,:focus-visible):before,.sizingNav #navResize:before{background:#909090}
+ #navResize:is(:hover,:focus-visible):after,.sizingNav #navResize:after{background:var(--ink,#888)}
+ .sizingNav,.sizingNav *{cursor:col-resize!important;user-select:none}
+}

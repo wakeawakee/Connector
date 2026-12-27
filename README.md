@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.6.8** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.6.9** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -146,7 +146,7 @@ Click **Attach files**, drop files on the composer, or paste a screenshot. Click
 
 Text attachments become part of saved chat history and can reach later agents. Images are sent to the selected provider. Codex receives a temporary image file that Connector removes when the CLI call finishes. Review sensitive data before sending. Do not attach secrets or credentials.
 
-Hover over Accounts or focus it with the keyboard to check remaining usage and reset times. Click Accounts for the full dashboard. Use the sidebar button to hide or show navigation. Open **•••** beside a recent chat to rename the chat, change its project label in this browser, schedule a turn or delete the local conversation and its schedule. Deletion requires confirmation and keeps repository files intact.
+Hover over Accounts or focus it with the keyboard to check remaining usage and reset times. Click Accounts for the full dashboard. Drag the sidebar edge to resize it, or focus the divider and use the arrow keys. Double-click or press Enter to reset. Your browser remembers the width. Use the sidebar button to hide or show navigation. Open **•••** beside a recent chat to rename the chat, change its project label in this browser, schedule a turn or delete the local conversation and its schedule. Deletion requires confirmation and keeps repository files intact.
 
 Replies support tables, quotes, links, lists and code blocks. Choose **Markdown** to inspect the original reply. Connector shortens repeated long answers and skips earlier copies of identical files reattached on the current turn when preparing context. The saved transcript stays intact. Team and Review modes use additional agent calls.
 
