@@ -1,6 +1,7 @@
 // Only fixed destinations. Never pass workspace credentials or follow redirects.
 const hosts=new Map([
  ['local','http://127.0.0.1:11434'],
+ ['pollinations','https://text.pollinations.ai/openai/v1'],
  ['free','https://openrouter.ai/api/v1'],
  ['nvidia','https://integrate.api.nvidia.com/v1'],
  ['deepseek','https://api.deepseek.com'],
@@ -17,10 +18,15 @@ export function llmSession(send,request=fetch){
   try{
    const {provider,key,model,messages}=data
    const local=provider==='local',native=local||provider==='ollama',base=hosts.get(provider)
-   if(!base||!local&&(data.confirmed!==true||typeof key!=='string'||!key.trim()||key.length>4096))throw Error()
+   const anonymous=provider==='pollinations'
+   if(!base||!local&&data.confirmed!==true)throw Error()
+   if(anonymous){
+    if(!messages){send({models:['auto']});return}
+    if(model!=='auto')throw Error()
+   }else if(!local&&(typeof key!=='string'||!key.trim()||key.length>4096))throw Error()
    async function call(route,body){
     const res=await request(base+route,{redirect:'error',signal:controller.signal,
-     headers:{'Content-Type':'application/json',...local?{}:{Authorization:'Bearer '+key.trim()}},
+     headers:{'Content-Type':'application/json',...(local||anonymous)?{}:{Authorization:'Bearer '+key.trim()}},
      ...(body?{method:'POST',body:JSON.stringify(body)}:{})})
     if(!res.ok){reason='Provider returned HTTP '+res.status+'. Check model access, quota and credentials.';throw Error()}
     return res
@@ -38,8 +44,8 @@ export function llmSession(send,request=fetch){
     !Array.isArray(messages)||!messages.length||messages.length>24||messages.some(m=>!['user','assistant'].includes(m?.role)||typeof m.content!=='string')||JSON.stringify(messages).length>100000){
     reason='Check the model or start a shorter chat.';throw Error()
    }
-   const res=await call(native?'/api/chat':'/chat/completions',{model,stream:true,messages:messages.map(({role,content})=>({role,content}))})
-   let buffer='',size=0
+   const res=await call(native?'/api/chat':'/chat/completions',{model:anonymous?'openai':model,stream:true,messages:messages.map(({role,content})=>({role,content}))})
+   let buffer='',size=0,reported=false
    const decoder=new TextDecoder()
    for await(const bytes of res.body){
     buffer+=decoder.decode(bytes,{stream:true})
@@ -52,6 +58,10 @@ export function llmSession(send,request=fetch){
      if(!native)line=line.slice(5).trim()
      const end=line==='[DONE]',e=end?{}:JSON.parse(line)
      if(e.error)throw Error()
+     if(anonymous&&!reported&&typeof e.model==='string'&&/^[a-z0-9._:/-]{1,160}$/i.test(e.model)){
+      reported=true
+      send({reportedModel:e.model})
+     }
      const text=native?e.message?.content:e.choices?.[0]?.delta?.content
      if(typeof text==='string'&&text){
       size+=text.length

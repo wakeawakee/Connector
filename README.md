@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.8.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.8.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -83,7 +83,9 @@ Already installed before 1.8? Start once using the **local launch** instructions
 
 Open **LLMAPI** in the sidebar for a separate session. For device compute, [install Ollama](https://ollama.com/download), download a model that fits your hardware, start Ollama locally and click **Find models**. The local route uses port 11434. Use a trusted local runtime.
 
-Cloud options include [OpenRouter free routes](https://openrouter.ai/docs/guides/routing/routers/free-models-router), [Ollama Cloud](https://docs.ollama.com/cloud), NVIDIA and DeepSeek. Enter a provider key and choose a model ID. Providers set availability, limits and pricing. Review requests before sending. The selected service receives the key, prompt, up to three previous turns and matching passages via your local server. Use **Clear session** to erase all temporary LLMAPI chats, keys and training data from the page. Reloading also clears them. These models have no project or terminal access.
+**Try free cloud inference without a key.** Choose **Cloud · Pollinations Auto (free)**, enter a non-sensitive test prompt and approve sending it. Treat requests as public. Pollinations and its upstream provider receive the prompt and included context. The reply shows the model ID when the provider reports it. Availability, model routing and limits can change.
+
+Other cloud options include [OpenRouter free routes](https://openrouter.ai/docs/guides/routing/routers/free-models-router), [Ollama Cloud](https://docs.ollama.com/cloud), NVIDIA and DeepSeek. Enter a provider key and choose a model ID. Providers set availability, limits and pricing. Review requests before sending. The selected service receives the key, prompt, up to three previous turns and matching passages via your local server. Use **Clear session** to erase all temporary LLMAPI chats, keys and training data from the page. Reloading also clears them. These models have no project or terminal access.
 
 **Work in parallel.** Switch between **[LLMAPI](http://127.0.0.1:4327/#llmapi)** and **← Workspace** in the same tab. The two streams and stop buttons are independent. Model switching in LLMAPI keeps the current thread. Use **New chat** and the chat picker for additional temporary conversations. The main workspace keeps its own saved projects, accounts and chat history.
 

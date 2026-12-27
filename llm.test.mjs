@@ -39,3 +39,17 @@ test('cloud requires confirmation, fixed hosts, free filter, no thought or key e
  await run({...data,messages});assert.deepEqual(events.slice(-2),[{text:'visible'},{done:true}])
  assert.doesNotMatch(JSON.stringify(events),/hidden|dummy/)
 })
+test('anonymous cloud requires consent and never forwards credentials',async()=>{
+ const events=[]
+ let calls=0
+ const run=llmSession(e=>events.push(e),async(url,opts)=>{
+  calls++
+  assert.equal(url,'https://text.pollinations.ai/openai/v1/chat/completions')
+  assert(!JSON.stringify(opts).includes('private-key'))
+  return new Response('data: {"model":"test/actual","choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n')
+ })
+ const data={provider:'pollinations',model:'auto',key:'private-key',messages}
+ await run(data);assert.equal(calls,0)
+ await run({...data,confirmed:true})
+ assert.deepEqual(events.slice(-3),[{reportedModel:'test/actual'},{text:'OK'},{done:true}])
+})

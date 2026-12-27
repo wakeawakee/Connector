@@ -230,7 +230,7 @@ async function runDue(){
 setInterval(()=>runDue().catch(()=>console.warn('Could not process a scheduled session.')),10000).unref()
 import {llmSession} from './llm.mjs'
 ws.on('connection',c=>{
- send(c,{llmReady:true})
+ send(c,{llmReady:true,anonymousCloud:true})
  const llm=llmSession(m=>send(c,{llm:m}))
  c.once('close',()=>llm({stop:true}))
  let launching=false
