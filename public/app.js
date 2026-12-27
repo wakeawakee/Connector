@@ -523,7 +523,7 @@ function drawQueue(){
   row.append(label,now,remove);queueBox.append(row)
  })
 }
-const browserIntent=/\b(?:claude in chrome|use (?:my |the )?(?:(?:default|brave|chrome|edge) )?browser)\b/i
+const browserIntent=/\b(?:claude in chrome|(?:use|access|open|go (?:in|to)|navigate (?:in|to)) (?:my |the )?(?:(?:default|brave|chrome|edge) )?browser|(?:sign|log) (?:in|into) (?:to )?\S+|(?:upload|publish|post) [^\n]{0,100}\b(?:on|to) instagram)\b/i
 function queuePrompt(){
  const data=$('message').value
  if(!data.trim())return
@@ -719,7 +719,9 @@ browserTurn.onclick=()=>{
  const claude=p.kind==='claude'
  const draft=$('message').value
  const d=workspaceDialog('Use browser',browserInfo())
- d.append(el('p',claude?p.name+' · Claude in Chrome uses its connected extension. Target browser unconfirmed. Choose this device and check the browser before approving. Signed-in sites may be accessible. Previously permitted actions may run without another prompt. One turn only, with no account switching.':p.name+' · Browser control requires a configured Codex browser tool. Check /mcp or /plugins in this account’s terminal. Your draft stays in this chat.'))
+ const helpers=claude?[p]:profiles.filter(a=>a.kind==='claude'&&route([a],'profile:'+a.id).length)
+ if(!claude)d.append(el('p',p.name+' stays selected. For this turn only, you can share this request and recent chat context with the Claude account you choose. Claude performs the browser actions and replies here.'))
+ d.append(el('p','Claude in Chrome uses its connected extension. Target browser unconfirmed. Verify the device before approving. Previously allowed actions may run without another prompt. Sign in on the website yourself. Review the destination and content before publishing.'))
  const address=el('input','')
  address.type='url';address.placeholder='https://example.com';address.setAttribute('aria-label','Website to open')
  address.value=draft.match(/https?:\/\/[^\s<>"`]+/i)?.[0]?.replace(/[.,;!?)]+$/,'')||''
@@ -731,32 +733,32 @@ browserTurn.onclick=()=>{
   d.close();openWebsite(url.href)
  }
  d.append(address,launch)
- if(!claude){
-  const tools=el('button','Open Codex terminal settings')
-  tools.onclick=()=>{d.close();if(!busy&&route(profiles,$('mode').value)[0]?.id===p.id)terminalShortcut.click()}
-  d.append(tools);return
- }
+ if(!helpers.length){d.append(el('p','Connect an available Claude account in Usage to run a browser task here.'));return}
  if(!draft.trim()||draftsFiles.length||reading){
-  d.append(el('p','For Claude control, type a browser request in the chat without attachments first.'));return
+  d.append(el('p','Type a browser request in this chat first. For uploads, select the file in the website’s file picker.'));return
  }
- const send=el('button','Send browser request','primary')
- send.onclick=()=>{
-  d.close()
-  if(busy||backgroundId||draft!==$('message').value||draftsFiles.length||route(profiles,$('mode').value)[0]?.id!==p.id)return notice('Selection changed. Review your request.')
-  $('mode').value='profile:'+p.id
-  sendDraft(true)
+ d.append(el('p',draft))
+ for(const helper of helpers){
+  const send=el('button',claude?'Send browser request':'Use '+helper.name+' for this turn','primary')
+  send.onclick=()=>{
+   d.close()
+   if(busy||backgroundId||draft!==$('message').value||draftsFiles.length||route(profiles,$('mode').value)[0]?.id!==p.id||!route(profiles,'profile:'+helper.id).length)return notice('Selection changed. Review your request.')
+   sendDraft(true,helper)
+  }
+  d.append(send)
  }
- d.append(el('p',draft),send)
 }
 $('build').onclick=()=>{
- if(!busy&&!browserTurn.hidden&&!voice.running()&&/\b(?:claude in chrome|use (?:my |the )?(?:(?:default|brave|chrome|edge) )?browser)\b/i.test($('message').value)){
+ if(!busy&&browserIntent.test($('message').value)){
+  if(voice.running()){voice.stop();return notice('Review your browser request, then choose Use browser.')}
+  if(browserTurn.hidden)return notice('Select one available account for a browser request.')
   return browserTurn.click()
  }
  sendDraft(false)
 }
-function sendDraft(chrome){
+function sendDraft(chrome,helper){
  if(busy)return queuePrompt()
- const team=routing()
+ const team=helper?route(profiles,'profile:'+helper.id):routing()
  if(!team.length)return
  if(!$('message').value.trim()){notice('Add a request before sending.');$('message').focus();return}
  if(!/^(~?\/|[A-Za-z]:[\\/])/.test($('project').value.trim())){
@@ -770,7 +772,7 @@ function sendDraft(chrome){
  if(data.length>50000)return notice('Shorten the message or remove a file. Maximum 50,000 characters including attachments.')
  haltQueue=!!followups.get(session)?.length
  submitted={draft:$('message').value}
- post('build',{chrome,images,data,verify:!chrome&&supportsPicker&&$('selfReview').checked,mode:$('mode').value,ids:team.map(p=>p.id).join(),folder:$('project').value.trim()})
+ post('build',{chrome,images,data,returnMode:helper?$('mode').value:undefined,verify:!chrome&&supportsPicker&&$('selfReview').checked,mode:helper?'profile:'+helper.id:$('mode').value,ids:team.map(p=>p.id).join(),folder:$('project').value.trim()})
  pending(true)
 }
 $('message').onkeydown=e=>{
