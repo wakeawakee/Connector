@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.7.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.7.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -149,6 +149,10 @@ Text attachments become part of saved chat history and can reach later agents. I
 Hover over Accounts or focus it with the keyboard to check remaining usage and reset times. Click Accounts for the full dashboard. Drag the sidebar edge to resize it, or focus the divider and use the arrow keys. Double-click or press Enter to reset. Your browser remembers the width. Use the sidebar button to hide or show navigation. Open **•••** beside a recent chat to rename the chat, change its project label in this browser, schedule a turn or delete the local conversation and its schedule. Deletion requires confirmation and keeps repository files intact.
 
 Replies support tables, quotes, links, lists and code blocks. Choose **Markdown** to inspect the original reply. Connector shortens repeated long answers and skips earlier copies of identical files reattached on the current turn when preparing context. The saved transcript stays intact. Team and Review modes use additional agent calls.
+
+### Queue follow-ups
+
+While a task runs, type another message and press Enter or **＋**. Text prompts run in order in the same project after the preceding task succeeds. Use **Remove** to skip a waiting prompt. **■** stops the current task and pauses the queue. If a task fails or finishes while the workspace is hidden, review the queued prompts and choose **Resume queue**. Keep the tab open. Pending prompts are in memory only. Browser actions and file attachments need a separate turn.
 
 ## Talk to an agent
 
