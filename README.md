@@ -1,10 +1,10 @@
 # Connector Personal
 
-**v1.7.5** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.8.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
-[Install](#install-in-one-command) · [Connect accounts](#connect-your-accounts) · [Try a project](#your-first-project) · [Switch profiles](#switch-without-starting-over) · [Privacy](#where-your-data-goes) · [Troubleshooting](#troubleshooting)
+[Install](#install-in-one-command) · [Restart](#after-a-shutdown) · [LLMAPI](#llmapi) · [Connect accounts](#connect-your-accounts) · [Try a project](#your-first-project) · [Switch profiles](#switch-without-starting-over) · [Privacy](#where-your-data-goes) · [Troubleshooting](#troubleshooting)
 
 ## See Connector in 30 seconds
 
@@ -28,6 +28,8 @@ Watch Codex add a checkout guard and Claude pick up the test when the first acco
 You can start with one subscription and add more later. Check usage before sending a prompt, switch between providers for a second opinion, or let Auto choose an available profile. Each chat stays attached to one project directory. Your files remain in that directory as agents change.
 
 ## Install in one command
+
+The installer registers a per-user `connector` launcher. When needed it appends the launcher directory to your user PATH through the Windows user environment or your Bash, Zsh, Fish or sh startup file. No system-wide PATH changes. Open a fresh terminal after installation.
 
 Choose your operating system. Paste **one line** into a regular terminal and press Enter. No repository clone, manual extraction, global npm install, or administrator prompt is required.
 
@@ -64,6 +66,30 @@ Keep this terminal open. Press Ctrl+C to stop.
 ```
 
 Click **[http://127.0.0.1:4327](http://127.0.0.1:4327)** on the same computer. Some terminals require Ctrl+click or ⌘+click. You can also paste the URL into a browser. Use one dashboard tab.
+
+### After a shutdown
+
+Open a new terminal on the same device under the same OS user and run
+
+```sh
+connector
+```
+
+Click the printed localhost URL. Keep the Personal terminal open while working. Your chats and provider login state live outside the app directory. Sign in again if a provider expires or revokes your login. Deleting the data folder or changing OS users can remove access. A shutdown interrupts active work.
+
+Already installed before 1.8? Start once using the **local launch** instructions below with `--register-command` appended. If your old updater replaces itself, repeat that local launch once to register the shortcut. You do not need to redownload the installer for supported auto-updating versions.
+
+### LLMAPI
+
+Open **LLMAPI** in the sidebar for a separate session. For device compute, [install Ollama](https://ollama.com/download), download a model that fits your hardware, start Ollama locally and click **Find models**. The local route uses port 11434. Use a trusted local runtime.
+
+Cloud options include [OpenRouter free routes](https://openrouter.ai/docs/guides/routing/routers/free-models-router), [Ollama Cloud](https://docs.ollama.com/cloud), NVIDIA and DeepSeek. Enter a provider key and choose a model ID. Providers set availability, limits and pricing. Review requests before sending. The selected service receives the key, prompt, up to three previous turns and matching passages via your local server. Use **Clear session** to erase all temporary LLMAPI chats, keys and training data from the page. Reloading also clears them. These models have no project or terminal access.
+
+**Work in parallel.** Switch between **[LLMAPI](http://127.0.0.1:4327/#llmapi)** and **← Workspace** in the same tab. The two streams and stop buttons are independent. Model switching in LLMAPI keeps the current thread. Use **New chat** and the chat picker for additional temporary conversations. The main workspace keeps its own saved projects, accounts and chat history.
+
+**Custom data & training** builds a local text search index from TXT, Markdown or CSV. Optionally train a local intent classifier with at least two labels, one example per line, such as `Billing | refund an order` and `Support | crash at startup`. Click **Train locally**. Verify predictions and references. This does not fine-tune LLM weights.
+
+The main workspace shows Claude text as it streams, Codex messages as the CLI completes each item, and timestamped tool activity. Private reasoning and raw command output are excluded.
 
 ### Automatic updates
 

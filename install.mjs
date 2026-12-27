@@ -68,7 +68,7 @@ try{
   throw error
  }
  if(backup)console.log('Previous application kept at '+backup)
- if(!process.argv.includes('--start'))console.log('Installed locally. Run the setup command again to start Connector.')
+ if(!process.argv.includes('--start'))console.log('Installed locally. Use the local launch command in README to start Connector.')
  if(!process.argv.includes('--start'))console.log('Open http://127.0.0.1:4327 after starting the app.')
 }finally{
  if(fs.existsSync(work))fs.rmSync(work,{recursive:true,force:true})

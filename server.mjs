@@ -144,7 +144,7 @@ setInterval(()=>{if(ws.clients.size)updateAll()},120000).unref()
      activity('Started '+role.toLowerCase())
      p.prompts++;save();refresh()
      try{
-      const text=await run(p,path.join(root,p.id),cwd,prompt+continuation(notes),readOnly,controller.signal,text=>emit({chat:'progress',text}),images,activity,approve)
+      const text=await run(p,path.join(root,p.id),cwd,prompt+continuation(notes),readOnly,controller.signal,(text,delta)=>emit({chat:'progress',text,delta}),images,activity,approve)
       activity('Response ready')
       chat.messages.push({name:p.name+' · '+role,text,steps});store()
       emit({chat:'answer',text});update(p,true)
@@ -228,7 +228,11 @@ async function runDue(){
  }
 }
 setInterval(()=>runDue().catch(()=>console.warn('Could not process a scheduled session.')),10000).unref()
+import {llmSession} from './llm.mjs'
 ws.on('connection',c=>{
+ send(c,{llmReady:true})
+ const llm=llmSession(m=>send(c,{llm:m}))
+ c.once('close',()=>llm({stop:true}))
  let launching=false
  defaultBrowser().then(defaultName=>send(c,{defaultName}))
  send(c,{reporting:metrics.enabled()})
@@ -264,6 +268,7 @@ ws.on('connection',c=>{
  c.on('message',raw=>{
  try{
  const {op,id,kind,chrome,returnMode,folder,data,cols,rows,mode,ids,verify,images}=JSON.parse(raw)
+ if(op==="llm")return void llm(data)
  if(op==='openWebsite'){
   if(launching)return
   launching=true

@@ -387,3 +387,49 @@ header #heading{flex:1;min-width:0}
 #chat .stopTask[hidden],.followups[hidden]{display:none!important}
 
 .followups .row span{flex:1 1 0}.followups .row button{flex:none;white-space:nowrap}.followups .row button:nth-child(2){background:#8882;border-radius:9px}
+
+#llmapi{display:flex;align-items:center;gap:10px;text-align:left;white-space:nowrap}
+#llmapi:before{content:'◇';font-size:20px;width:16px;line-height:16px}
+.llmPanel .llmGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.llmPanel :is(input,textarea,select){min-width:0;width:100%;font:inherit;font-size:14px;line-height:1.5;border:1px solid #8886;border-radius:12px;padding:10px 12px;color:inherit;background:#8881}
+.llmPanel option{color:CanvasText;background:Canvas}
+.llmPanel input[hidden]{display:none}
+.llmPanel textarea{resize:vertical;min-height:64px;margin:6px 0}
+.llmPanel small{display:block;margin:10px 0;opacity:.8;line-height:1.45}
+.llmPanel summary{cursor:pointer;font-size:14px;font-weight:550}
+.llmPanel details{padding:10px 0}
+.llmPanel .llmSend{color:var(--panel);background:var(--ink);padding:10px 24px;border-radius:20px}
+@media(max-width:760px){#llmapi{width:auto;flex:none;margin:0}.llmPanel .llmGrid{grid-template-columns:1fr}}
+main:not(.llmOpen) :is(.llmPanel,.llmTitle),main.llmOpen>:is(section:not(.llmPanel),#workspace,#dashboard),main.llmOpen header :is(#actions,#heading,#local){display:none!important}
+main.llmOpen>.llmPanel{display:flex;flex-direction:column;width:100%;margin:0;min-height:0;flex:1;color:var(--ink);padding:0 3%}
+.llmToolbar{display:flex;gap:6px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.llmToolbar select{flex:1;width:0;min-width:90px;max-width:280px;margin-right:auto}
+.llmPanel .llmToolbar :is(button,select),.llmPanel .llmStarters button{font-size:13px;border-radius:20px;padding:8px 12px}
+.llmPanel :is(.llmLog,.llmWelcome,.llmSettings,.llmComposer,small[role]){width:min(100%,752px);margin-inline:auto}
+.llmSettings{max-height:36dvh;overflow:auto;padding:12px 14px;border:1px solid var(--line);border-radius:18px;flex:none}
+.llmSettings details{padding:0}
+.llmSettings textarea{display:block}
+.llmPanel .llmLog{flex:1;min-height:72px;border:0;max-height:none;padding-bottom:14px}
+.llmLog:empty{display:none}
+.llmWelcome:not([hidden]){flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:196px}
+.llmWelcome h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1.3px;margin:0}
+.llmWelcome p{font-size:14px;color:inherit;opacity:.72;max-width:420px;margin:10px auto 18px}
+.llmStarters{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.llmLog>div{padding:15px 0;margin:10px 0;line-height:1.7}
+.llmLog>div>b{display:block;font-size:13px;margin-bottom:5px}
+.llmLog .mine{margin-left:auto;max-width:85%;width:fit-content;padding:12px 18px;background:var(--soft);border-radius:20px}
+.llmLog>div>div:not(.replyText){white-space:pre-wrap}
+.llmComposer{border-radius:23px;padding:10px 11px;box-shadow:0 2px 14px #0000000b;border:1px solid #8886;background:var(--panel)}
+.llmComposer textarea{display:block;background:none;border:none;margin:0;resize:none;min-height:32px;height:32px;padding:3px 6px;font:400 15px/24px system-ui}
+.llmComposer .row{display:flex;justify-content:flex-start;gap:6px;margin:6px 0 0}
+.llmComposer button{font-size:13px;padding:6px 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:65%}
+.llmComposer .llmSend{margin-left:auto;padding:0;width:34px;height:34px;font-size:19px}
+.llmPanel small[role]{min-height:18px;font-size:12px}
+
+#work[data-running=true]:after{content:'●';color:var(--good);margin-left:auto}
+body:has(.llmOpen) #sidebar :is(#work,#home).selected{background:transparent;color:inherit}
+#sidebar #llmapi.selected{background:#8883}
+.llmSettings .llmGrid input[hidden]+input{grid-column:1}
+.llmSettings .llmGrid select{grid-column:1/-1}
+.llmSettings .llmGrid input[type=password]{grid-column:1/-1}
+.llmPanel .llmLog .replyText{white-space:normal}

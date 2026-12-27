@@ -27,7 +27,7 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
  validateImages(images)
  const codex=p.kind==='codex'
  const args=codex?['exec','--json','--ephemeral','--skip-git-repo-check','--sandbox',review?'read-only':'workspace-write','-c','cli_auth_credentials_store="file"','-c','forced_login_method="chatgpt"','-']:
- ['-p','--output-format','stream-json','--verbose','--restricted','--strict-mcp-config','--permission-mode',review?'default':'acceptEdits','--tools',review?'Read,Glob,Grep':'Read,Glob,Grep,Edit,Write']
+ ['-p','--output-format','stream-json','--verbose','--include-partial-messages','--restricted','--strict-mcp-config','--permission-mode',review?'default':'acceptEdits','--tools',review?'Read,Glob,Grep':'Read,Glob,Grep,Edit,Write']
  if(approve){
   if(codex||review||images.length)throw Error('Use a single Claude browser turn without attachments.')
   args.splice(args.indexOf('--permission-mode'),4,'--permission-mode','default','--tools','ToolSearch','--chrome','--permission-prompt-tool','stdio','--input-format','stream-json','--no-session-persistence')
@@ -95,12 +95,20 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
       activity(b.is_error?'Browser selection failed':target?'Extension reports '+target:'Browser selection returned · Target unconfirmed')
      }
     }
+    if(!codex&&e.type==='stream_event'){
+     const part=e.event
+     if(part?.type==='content_block_delta'&&part.delta?.type==='text_delta'&&typeof part.delta.text==='string')progress(part.delta.text,true)
+     return
+    }
     record.observe(e)
     for(const label of activityLabels(e))activity(label)
     if(e.type==='turn.failed'||e.is_error||e.type==='assistant'&&e.error)failed=true
     const msg=eventText(p.kind,e)
     if(msg){result=msg;progress(msg)}
-    else if(e.type==='item.started'||e.type==='assistant')progress(review?'Reviewing files…':'Working in your project…')
+    else if(!codex&&e.type==='assistant'&&Array.isArray(e.message?.content)){
+     const visible=e.message.content.filter(b=>b.type==='text').map(b=>b.text).join('\n')
+     if(visible)progress(visible)
+    }
    }catch{}
   })
   child.on('close',code=>{
@@ -124,6 +132,14 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
 // Use a closed vocabulary. No raw CLI arguments, file paths, thinking or output.
 export function activityLabels(event){
  const labels=[]
+ if(event.type==='item.updated'&&event.item?.type==='todo_list')labels.push('Updating the task list')
+ if(event.type==='item.started'&&event.item?.type==='collab_tool_call')labels.push('Coordinating agents')
+ if(event.type==='item.completed'&&event.item?.type==='collab_tool_call')labels.push('Agent coordination finished')
+ if(event.type==='system'&&event.subtype==='compact_boundary')labels.push('Context compacted')
+ if(event.type==='system'&&event.subtype==='init')labels.push('Claude session ready')
+ if(event.type==='thread.started')labels.push('Codex session ready')
+ if(event.type==='turn.started')labels.push('Turn started')
+ if(event.type==='turn.completed')labels.push('Turn complete')
  if(event.type==='item.started'||event.type==='item.completed'){
   const item=event.item,done=event.type==='item.completed'
   if(item?.type==='command_execution'){
