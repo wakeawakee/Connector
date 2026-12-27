@@ -385,3 +385,5 @@ header #heading{flex:1;min-width:0}
 .followups button{font-size:12px;padding:5px 9px;background:transparent;color:inherit}
 #chat .row button.stopTask{order:5;background:#8882;border-radius:50%;width:32px;padding:0}
 #chat .stopTask[hidden],.followups[hidden]{display:none!important}
+
+.followups .row span{flex:1 1 0}.followups .row button{flex:none;white-space:nowrap}.followups .row button:nth-child(2){background:#8882;border-radius:9px}

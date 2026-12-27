@@ -490,7 +490,7 @@ stopTask.title='Stop task and pause queue'
 stopTask.setAttribute('aria-label',stopTask.title)
 stopTask.hidden=true
 $('build').before(stopTask)
-let submitted=null,haltQueue=false
+let submitted=null,haltQueue=false,priority=null
 function drawQueue(){
  const items=followups.get(session)||[]
  queueBox.replaceChildren()
@@ -510,7 +510,17 @@ function drawQueue(){
   const remove=el('button','Remove')
   remove.disabled=item===submitted?.item
   remove.onclick=()=>{items.splice(i,1);drawQueue()}
-  row.append(label,remove);queueBox.append(row)
+  const now=el('button','Send now')
+  now.disabled=!!submitted||!!priority||haltQueue&&busy
+  now.onclick=()=>{
+   if(submitted||priority||!items.includes(item))return
+   if(busy&&!confirm('Stop the running task and send this prompt now? Partial edits may remain. Other queued prompts will follow.'))return
+   items.splice(items.indexOf(item),1);items.unshift(item)
+   if(!busy)return nextPrompt(true)
+   priority=item;drawQueue();post('cancel')
+  }
+  remove.disabled ||= item===priority
+  row.append(label,now,remove);queueBox.append(row)
  })
 }
 const browserIntent=/\b(?:claude in chrome|use (?:my |the )?(?:(?:default|brave|chrome|edge) )?browser)\b/i
@@ -529,7 +539,7 @@ function nextPrompt(manual=false){
  const items=followups.get(session)
  if(!items?.length||busy)return
  const item=items[0]
- if(!manual&&(haltQueue||$('workspace').hidden||document.hidden))return drawQueue()
+ if(!manual&&(haltQueue||$('workspace').hidden))return drawQueue()
  if(item.folder!==$('project').value||socket.readyState!==1||backgroundId||reading||draftsFiles.length)return notice('Queue paused. Check your project and connection.')
  const team=route(profiles,item.mode)
  if(!team.length)return notice('Queued account unavailable. Remove the prompt or reconnect the account.')
@@ -540,7 +550,7 @@ function nextPrompt(manual=false){
  post('build',{chrome:false,images:[],data:item.data,verify:item.verify,mode:item.mode,ids:team.map(p=>p.id).join(),folder:item.folder})
  pending(true)
 }
-stopTask.onclick=()=>{haltQueue=true;drawQueue();post('cancel')}
+stopTask.onclick=()=>{priority=null;haltQueue=true;drawQueue();post('cancel')}
 window.addEventListener('beforeunload',e=>{
  if([...followups.values()].some(items=>items.length)){e.preventDefault();e.returnValue=''}
 })
@@ -551,9 +561,9 @@ function pending(value){
  for(const k of ['mode','clear','selfReview'])$(k).disabled=value
  stopTask.hidden=!value;drawQueue()
  $('build').textContent=value?'＋':'↑'
- $('build').title=value?'Queue follow-up':'Send message (Enter)'
+ $('build').title=value?'Queue follow-up (⌘/Ctrl + Enter)':'Send message (Enter)'
  $('build').setAttribute('aria-label',value?'Queue follow-up':'Send message')
- if(value)$('hint').textContent='Task running…'
+ if(value)$('hint').textContent='Running · ⌘/Ctrl + Enter to queue'
  else routing()
 }
 let trace
@@ -561,7 +571,7 @@ function onChat(m){
  if(m.chat==='activity'){trace?.add(m.step);return}
  if(m.chat==='answer'||m.chat==='failed')trace?.finish(m.chat==='failed'?'Stopped':'Activity')
  if(m.chat==='failed'||m.chat==='rejected'){haltQueue=true;submitted=null;voice.stop()}
- if(m.chat==='rejected'){pending(false);notice(m.text)}
+ if(m.chat==='rejected'){priority=null;pending(false);notice(m.text)}
  if(m.chat==='start'){
   if(m.compacted)notice('Long chat shortened for this request. Full history stays on this device.')
   sessionStorage.removeItem('draftAgent:'+session);session=m.session;localStorage.setItem('activeChat',session);localStorage.setItem('project',m.cwd)
@@ -584,7 +594,11 @@ function onChat(m){
   else reply.textContent=m.text
   scrollChat()
  }
- if(m.chat==='done'){pending(false);post('refresh');$('message').focus();voice.done();nextPrompt()}
+ if(m.chat==='done'){
+  const urgent=!!priority&&priority===followups.get(session)?.[0]
+  priority=null
+  pending(false);post('refresh');$('message').focus();voice.done();nextPrompt(urgent)
+ }
 }
 function scrollChat(){requestAnimationFrame(()=>{$('conversation').scrollTop=$('conversation').scrollHeight})}
 $('filterChats').oninput=listSessions
@@ -760,7 +774,11 @@ function sendDraft(chrome){
  pending(true)
 }
 $('message').onkeydown=e=>{
- if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('build').click()}
+ if(e.key!=='Enter'||e.shiftKey||e.isComposing)return
+ e.preventDefault()
+ if(e.repeat)return
+ if(busy&&(e.metaKey||e.ctrlKey))return queuePrompt()
+ $('build').click()
 }
 
 window.addEventListener('hashchange',()=>{

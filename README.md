@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.7.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.7.2** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -152,7 +152,7 @@ Replies support tables, quotes, links, lists and code blocks. Choose **Markdown*
 
 ### Queue follow-ups
 
-While a task runs, type another message and press Enter or **＋**. Text prompts run in order in the same project after the preceding task succeeds. Use **Remove** to skip a waiting prompt. **■** stops the current task and pauses the queue. If a task fails or finishes while the workspace is hidden, review the queued prompts and choose **Resume queue**. Keep the tab open. Pending prompts are in memory only. Browser actions and file attachments need a separate turn.
+While a task runs, type another message and press **⌘ + Enter** on Mac or **Ctrl + Enter** on Windows and Linux. Enter and **＋** also queue a prompt. Text prompts run in order in the same project after the preceding task succeeds. Use **Send now** on a queued prompt to move it first. If a task is running, confirm before interrupting it. Partial edits may remain. Use **Remove** to skip a waiting prompt. **■** stops the current task and pauses the queue. Queued text can continue in a background browser tab. If a task fails or finishes while another Connector view is open, review the queued prompts and choose **Resume queue**. Keep the tab open. Pending prompts are in memory only. Browser actions and file attachments need a separate turn.
 
 ## Talk to an agent
 
