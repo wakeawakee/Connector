@@ -30,7 +30,9 @@ jobs:
                   source = urllib.request.urlopen(base + ('ps1' if win else 'sh'), timeout=30).read().decode()
                   break
               except (urllib.error.URLError, TimeoutError):
-                  if attempt == 3: raise
+                  if attempt == 3:
+                      print('::error::Could not download installer from GitHub after four attempts')
+                      raise
                   time.sleep(2 ** attempt)
           source = source.replace('refs/heads/main', os.environ['GITHUB_SHA']).replace('Connector-main', 'Connector-' + os.environ['GITHUB_SHA'])
           cmd = ['powershell.exe','-NoProfile','-OutputFormat','Text','-EncodedCommand',base64.b64encode(source.encode('utf-16le')).decode()] if win else ['sh','-c',source]
@@ -38,7 +40,11 @@ jobs:
           app = home / '.connector-personal-app'
           node = home / '.connector-node-v24.24.0' / ('node.exe' if win else 'bin/node')
           log = tempfile.TemporaryFile()
-          proc = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
+          try:
+              proc = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
+          except OSError as err:
+              print("::error::Installer process failed to start "+str(err))
+              raise
           try:
               for i in range(540):
                   if proc.poll() is not None: raise RuntimeError('Installer stopped early')
@@ -60,8 +66,16 @@ jobs:
                 import assert from 'node:assert/strict'
                 const origin='http://127.0.0.1:4327'
                 import {createHash} from 'node:crypto'
-                const sample=await fetch('https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small/resolve/808a1d9d688b060b008b4fb50817e0b1cb51e572/test_wavs/0.wav')
-                const wav=Buffer.from(await sample.arrayBuffer())
+                let wav
+                for(let i=0;i<4;i++)try{
+                  const sample=await fetch('https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small/resolve/808a1d9d688b060b008b4fb50817e0b1cb51e572/test_wavs/0.wav',{signal:AbortSignal.timeout(15000)})
+                  if(!sample.ok)throw Error('Speech fixture HTTP '+sample.status)
+                  wav=Buffer.from(await sample.arrayBuffer())
+                  break
+                }catch(e){
+                  if(i===3)throw e
+                  await new Promise(resolve=>setTimeout(resolve,1000*2**i))
+                }
                 assert.equal(createHash('sha256').update(wav).digest('hex'),'6bc58a4efdf20daac252b6b1502632601a71efe0308f6757dc1eda34891a7e4f')
                 await new Promise((resolve,reject)=>{
                   const client=new WebSocket('ws://127.0.0.1:4327/session',{origin})
@@ -92,7 +106,7 @@ jobs:
           except Exception as exc:
               log.seek(0)
               tail = log.read().decode(errors="replace")[-3000:]
-              print("::error::" + (str(exc)+" "+tail).replace("%","%25").replace("\r","").replace("\n","%0A"))
+              print("::error::" + (str(exc)[:160]+" "+tail).replace("%","%25").replace("\r","").replace("\n","%0A"))
               raise
           finally:
               if proc.poll() is None:
