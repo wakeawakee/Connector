@@ -170,10 +170,12 @@ function render(){
 }
 socket.onmessage=e=>{
  const m=JSON.parse(e.data)
+ if(m.defaultName){defaultName=m.defaultName;browserTurn.title=browserInfo();return}
+ if(m.websiteNotice)return notice(m.websiteNotice)
  if(m.dismissBrowser&&browserDialog?.dataset.nonce===m.dismissBrowser)browserDialog.close()
  if(m.browserRequest){
   const {nonce,tool,input}=m.browserRequest
-  const d=browserDialog=workspaceDialog('Allow this browser action?',tool.replace('mcp__claude-in-chrome__','')+' · Review the site, recipient and content. Only approve an action you requested.')
+  const d=browserDialog=workspaceDialog('Allow this browser action?',browserInfo()+' · Requested action: '+tool.replace('mcp__claude-in-chrome__','')+' · Review the site, recipient and content. Only approve an action you requested.')
   d.dataset.nonce=nonce
   const once=el('button','Allow once'),deny=el('button','Deny')
   let answer=false
@@ -428,7 +430,7 @@ function routing(){
   const rank=team.findIndex(a=>a.id===b.dataset.profile)
   if(rank>=0)b.dataset.role=rank?'Reviewer':'Builder'
  }
- browserTurn.hidden=team.length!==1||team[0].kind!=='claude'
+ browserTurn.hidden=team.length!==1
  browserTurn.disabled=!!backgroundId
  $('build').disabled=!!backgroundId||!team.length||socket.readyState!==WebSocket.OPEN
  $('route').textContent=team.map(p=>p.name).join(' → ')||($('mode').value==='team'?'Two available accounts needed':'No available account')
@@ -601,17 +603,58 @@ $('project').onchange=()=>{if($('project').value.trim())localStorage.setItem('pr
 const starters=['Build a responsive website for ','Explore this repository and explain the architecture and how to run it.','Find and fix this bug: ']
 document.querySelectorAll('#starters button').forEach((btn,i)=>btn.onclick=()=>{$('message').value=starters[i];$('message').focus()})
 let browserDialog
-const browserTurn=el('button','Use Brave')
+function currentBrowser(){
+ const ua=navigator.userAgent
+ if(navigator.brave?.isBrave)return 'Brave'
+ if(/Edg(?:A|iOS)?\//.test(ua))return 'Edge'
+ if(/OPR\//.test(ua))return 'Opera'
+ if(/Firefox\/|FxiOS\//.test(ua))return 'Firefox'
+ if(/Vivaldi\//.test(ua))return 'Vivaldi'
+ if(navigator.userAgentData?.brands?.some(b=>b.brand==='Google Chrome')||/CriOS\//.test(ua))return 'Chrome'
+ if(/Chrome\//.test(ua))return 'Chromium-based'
+ if(/Safari\//.test(ua))return 'Safari'
+ return 'Unknown'
+}
+const browserTurn=el('button','Use browser')
 browserTurn.type='button'
-browserTurn.title='Send the draft to Claude in Chrome for one browser-only turn'
+browserTurn.title='Browser options · Current browser: '+currentBrowser()
 browserTurn.hidden=true
 $('attach').after(browserTurn)
+let defaultName='Unknown'
+const browserInfo=()=> 'Current browser · '+currentBrowser()+'   /   System default · '+defaultName
+function openWebsite(url){
+ const d=workspaceDialog('Open in default browser?',browserInfo()+' · This opens the address without giving an agent control.')
+ const open=el('button','Open website','primary')
+ open.onclick=()=>{d.close();post('openWebsite',{data:url})}
+ d.append(el('pre',url),open)
+}
 browserTurn.onclick=()=>{
- const [p]=route(profiles,$('mode').value)
- if(!p||p.kind!=='claude'||busy||backgroundId)return
- if(!$('message').value.trim()||draftsFiles.length||reading)return notice('Type a browser request without attachments first.')
+ const team=route(profiles,$('mode').value)
+ const p=team[0]
+ if(team.length!==1||busy||backgroundId)return
+ const claude=p.kind==='claude'
  const draft=$('message').value
- const d=workspaceDialog('Use Claude in Chrome?',p.name+' · One browser-only turn with recent chat context. Claude may access signed-in sites. Previously allowed actions may run without another prompt. Choose this Mac and review any permissions. No automatic account switching.')
+ const d=workspaceDialog('Use browser',browserInfo())
+ d.append(el('p',claude?p.name+' · Claude in Chrome uses its connected extension. Target browser unconfirmed. Choose this device and check the browser before approving. Signed-in sites may be accessible. Previously permitted actions may run without another prompt. One turn only, with no account switching.':p.name+' · Browser control requires a configured Codex browser tool. Check /mcp or /plugins in this account’s terminal. Your draft stays in this chat.'))
+ const address=el('input','')
+ address.type='url';address.placeholder='https://example.com';address.setAttribute('aria-label','Website to open')
+ address.value=draft.match(/https?:\/\/[^\s<>"`]+/i)?.[0]?.replace(/[.,;!?)]+$/,'')||''
+ const launch=el('button','Open in default browser')
+ launch.onclick=()=>{
+  let url
+  try{url=new URL(address.value.trim())}catch{return address.reportValidity()||address.focus()}
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return alert('Use an HTTP or HTTPS address without embedded credentials.')
+  d.close();openWebsite(url.href)
+ }
+ d.append(address,launch)
+ if(!claude){
+  const tools=el('button','Open Codex terminal settings')
+  tools.onclick=()=>{d.close();if(!busy&&route(profiles,$('mode').value)[0]?.id===p.id)terminalShortcut.click()}
+  d.append(tools);return
+ }
+ if(!draft.trim()||draftsFiles.length||reading){
+  d.append(el('p','For Claude control, type a browser request in the chat without attachments first.'));return
+ }
  const send=el('button','Send browser request','primary')
  send.onclick=()=>{
   d.close()
@@ -622,7 +665,7 @@ browserTurn.onclick=()=>{
  d.append(el('p',draft),send)
 }
 $('build').onclick=()=>{
- if(!busy&&!browserTurn.hidden&&!voice.running()&&/\b(?:claude in chrome|use (?:my )?(?:brave|chrome) browser)\b/i.test($('message').value)){
+ if(!busy&&!browserTurn.hidden&&!voice.running()&&/\b(?:claude in chrome|use (?:my |the )?(?:(?:default|brave|chrome|edge) )?browser)\b/i.test($('message').value)){
   return browserTurn.click()
  }
  sendDraft(false)
@@ -846,6 +889,14 @@ function linkText(node,text,onlyURL=false){
    host.textContent=' ↗ '+parsed.host;a.append(host)
   }
   node.append(a)
+  if(!onlyURL){
+   const external=el('button','↗','defaultLink')
+   external.type='button'
+   external.title='Open in default browser · '+parsed.host
+   external.setAttribute('aria-label',external.title)
+   external.onclick=()=>openWebsite(parsed.href)
+   node.append(external)
+  }
   start=match.index+(match[2]?match[0].length:url.length)
  }
  node.append(text.slice(start))
@@ -1302,13 +1353,18 @@ function activityPanel(body,previous){
   const row=document.createElement('li'),time=document.createElement('time')
   time.textContent=new Date(step.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})
   row.append(time,step.label);list.append(row)
+  if(step.label.startsWith('Claude in Chrome connected')||step.label.startsWith('Extension reports ')||step.label.startsWith('Browser selection ')){
+   let badge=panel.querySelector('.browserTarget')
+   if(!badge){badge=el('small','','browserTarget');head.after(badge)}
+   badge.textContent=step.label
+  }
   if(++count>80)list.firstChild.remove()
   head.textContent=step.label+' · '+count
   if(panel.open)list.scrollTop=list.scrollHeight
  }
  function finish(label){
   panel.dataset.live='false'
-  head.textContent=label+' · '+count+' events'
+  head.textContent=label+' · '+count+' events'+(panel.querySelector('.browserTarget')?' · '+panel.querySelector('.browserTarget').textContent:'')
  }
  if(previous?.length){previous.forEach(add);finish('Activity')}
  else{panel.dataset.live='true';head.textContent='Working · View activity'}
@@ -1445,7 +1501,7 @@ $('integrations').onclick=()=>{
    const launch=el('button','Start Claude in Chrome')
    launch.disabled=btn.disabled||!!backgroundId
    launch.onclick=()=>{
-    const approval=workspaceDialog('Start Claude in Chrome?',(folder||p.folder)+' · Claude may access signed-in websites. Choose this Mac in /chrome if multiple browsers appear. Approve only trusted actions.')
+    const approval=workspaceDialog('Start Claude in Chrome?',(folder||p.folder)+' · Claude may access signed-in websites. Choose this device in /chrome if multiple browsers appear. Approve only trusted actions.')
     const proceed=el('button','Launch Claude Code','primary')
     proceed.onclick=()=>{
      if(busy||backgroundId||profiles.find(a=>a.id===p.id)?.active)return notice('Finish active work first.')

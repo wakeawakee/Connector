@@ -48,6 +48,7 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
  }
  return await new Promise((resolve,reject)=>{
   const child=spawn(executable(p.kind),args,{cwd,env:profileEnv(p.kind,home),stdio:['pipe','pipe','ignore'],detached:process.platform!=='win32'})
+  const selections=new Set()
   let chromeReady=false,connectTimer
   const control=subtype=>{
    if(child.stdin.writable)child.stdin.write(JSON.stringify({type:'control_request',request_id:subtype,request:{subtype}})+'\n')
@@ -70,7 +71,7 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
       setTimeout(()=>control('mcp_status'),500).unref();return
      }
      chromeReady=true;clearTimeout(connectTimer)
-     activity('Claude in Chrome connected')
+     activity('Claude in Chrome connected · Target unconfirmed')
      child.stdin.write(JSON.stringify({type:'user',message:{role:'user',content:prompt}})+'\n')
      return
     }
@@ -85,6 +86,15 @@ export async function run(p,home,cwd,prompt,review,signal,progress,images=[],act
      return
     }
     if(approve&&e.type==='result')child.stdin.end()
+    if(approve&&e.type==='assistant'&&Array.isArray(e.message?.content)){
+     for(const b of e.message.content)if(b.type==='tool_use'&&b.name==='mcp__claude-in-chrome__select_browser'&&typeof b.id==='string')selections.add(b.id)
+    }
+    if(approve&&e.type==='user'&&Array.isArray(e.message?.content)){
+     for(const b of e.message.content)if(b.type==='tool_result'&&selections.delete(b.tool_use_id)){
+      const target=selectedBrowser(b)
+      activity(b.is_error?'Browser selection failed':target?'Extension reports '+target:'Browser selection returned · Target unconfirmed')
+     }
+    }
     record.observe(e)
     for(const label of activityLabels(e))activity(label)
     if(e.type==='turn.failed'||e.is_error||e.type==='assistant'&&e.error)failed=true
@@ -126,8 +136,23 @@ export function activityLabels(event){
  }
  const tools=new Map([['Read','Reading a file'],['Glob','Finding files'],['Grep','Searching the project'],['Write','Writing a file'],['Edit','Editing a file'],['Bash','Running a command'],['WebSearch','Searching the web'],['TodoWrite','Updating the task list']])
  if(Array.isArray(event.message?.content))for(const block of event.message.content){
-  if(event.type==='assistant'&&block.type==='tool_use')labels.push(tools.get(block.name)||'Calling a tool')
+  if(event.type==='assistant'&&block.type==='tool_use')labels.push(browserAction(block.name)||tools.get(block.name)||'Calling a tool')
   if(event.type==='user'&&block.type==='tool_result')labels.push(block.is_error?'Tool reported an error':'Tool returned a result')
  }
  return labels
+}
+
+function browserAction(name){
+ const prefix='mcp__claude-in-chrome__'
+ if(typeof name!=='string'||!name.startsWith(prefix))return
+ const action=name.slice(prefix.length)
+ const label=new Map([['select_browser','Requesting browser selection'],['navigate','Requesting navigation'],['tabs_create_mcp','Requesting a new tab'],['tabs_context_mcp','Checking available tabs'],['read_page','Requesting page contents'],['get_page_text','Requesting page text'],['computer','Requesting browser interaction'],['find','Locating an element']])
+ return 'Claude in Chrome · '+(label.get(action)||'Browser tool requested')
+}
+
+export function selectedBrowser(result){
+ if(result.is_error)return null
+ const metadata=result.structuredContent
+ const name=metadata?.browserName??metadata?.browser?.name
+ return ['Brave','Google Chrome','Chrome','Microsoft Edge','Edge','Chromium','Arc','Vivaldi','Opera'].includes(name)?name:null
 }
