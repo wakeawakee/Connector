@@ -1,10 +1,28 @@
 # Connector Personal
 
-**v1.8.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.8.2** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
 [Install](#install-in-one-command) · [Restart](#after-a-shutdown) · [LLMAPI](#llmapi) · [Connect accounts](#connect-your-accounts) · [Try a project](#your-first-project) · [Switch profiles](#switch-without-starting-over) · [Privacy](#where-your-data-goes) · [Troubleshooting](#troubleshooting)
+
+## Already installed? Run `connector`
+
+After a shutdown or restart, open Terminal or PowerShell under the same computer user account and run
+
+```sh
+connector
+```
+
+**Click the localhost link printed in your terminal.** Personal uses [127.0.0.1:4327](http://127.0.0.1:4327/). A registered Mac owner with the owner shortcut uses [127.0.0.1:4317](http://127.0.0.1:4317/). Open **Usage** to see your saved Codex and Claude accounts and **Workspace** to resume saved chats. Valid sign-ins are reused. If a provider expires a session, sign in again on that account’s card.
+
+Keep the Personal terminal open. If Connector is already running, use the connected tab. To apply an update, finish any running work, stop Personal with Ctrl+C and run `connector` again while online. [Older installations and missing shortcuts](#automatic-updates) have separate startup instructions.
+
+### New in 1.8.2
+
+- Set **Response requirements** in LLMAPI to control the format and style of replies.
+- **Remove customization** clears the local training inputs, search index, classifier and requirements. Start a new LLMAPI chat to exclude earlier turns.
+- Pollinations rate limits now show an explicit notice. Connector does not silently retry the request.
 
 ## See Connector in 30 seconds
 
@@ -89,11 +107,20 @@ Other cloud options include [OpenRouter free routes](https://openrouter.ai/docs/
 
 **Work in parallel.** Switch between **[LLMAPI](http://127.0.0.1:4327/#llmapi)** and **← Workspace** in the same tab. The two streams and stop buttons are independent. Model switching in LLMAPI keeps the current thread. Use **New chat** and the chat picker for additional temporary conversations. The main workspace keeps its own saved projects, accounts and chat history.
 
-**Custom data & training** builds a local text search index from TXT, Markdown or CSV. Optionally train a local intent classifier with at least two labels, one example per line, such as `Billing | refund an order` and `Support | crash at startup`. Click **Train locally**. Verify predictions and references. This does not fine-tune LLM weights.
+**Models → Custom data & training** lets you enter response requirements such as `Answer in three short bullets`. These take effect immediately across LLMAPI chats in this tab and are included in requests. Training is optional. Connector builds a local text search index from TXT, Markdown or CSV. Optionally train a local intent classifier with at least two labels, one example per line, such as `Billing | refund an order` and `Support | crash at startup`. Click **Train locally**. Verify predictions and references. This does not fine-tune LLM weights.
 
 The main workspace shows Claude text as it streams, Codex messages as the CLI completes each item, and timestamped tool activity. Private reasoning and raw command output are excluded.
 
 ### Automatic updates
+
+| Installation | How to get the latest passing version |
+| --- | --- |
+| New Personal install | Run the one-command installer for your OS once. Use `connector` for subsequent launches. |
+| Personal with the shortcut | Run `connector` after stopping the previous session. Updates are checked on startup. |
+| Personal 1.6.3+ without the shortcut | Use the local launch command below. Add `--register-command` to register the shortcut if needed. |
+| Registered owner or source checkout | Maintained separately. Personal updates do not replace your owner workspace. |
+
+Updates preserve the application’s separate data directory. Use the same device and operating system account. Temporary LLMAPI conversations, unsent drafts and in-progress tasks do not survive a restart.
 
 **Upgrading from 1.6.2 or earlier?** Finish your work, stop Personal with Ctrl+C and run the installation command above once more. This adds the updater. The installation command always fetches the current main branch.
 

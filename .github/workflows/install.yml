@@ -116,3 +116,51 @@ jobs:
               if proc.poll() is None:
                   if win: sp.run(['taskkill','/T','/F','/PID',str(proc.pid)])
                   else: proc.terminate()
+      - name: Check Personal upgrade with synthetic account and chat data
+        shell: python
+        run: |
+          import pathlib, subprocess, sys
+          home = pathlib.Path.home()
+          node = home / '.connector-node-v24.24.0' / ('node.exe' if sys.platform == 'win32' else 'bin/node')
+          subprocess.run([node, '--input-type=module', '-e', """
+            import fs from 'node:fs'
+            import path from 'node:path'
+            import os from 'node:os'
+            import assert from 'node:assert/strict'
+            import {pathToFileURL} from 'node:url'
+            const home=os.homedir()
+            const target=path.join(home,'.connector-personal-app')
+            const data=path.join(home,'.connector-personal')
+            const pkgPath=path.join(target,'package.json')
+            const pkg=JSON.parse(fs.readFileSync(pkgPath))
+            const {update}=await import(pathToFileURL(path.join(target,'update.mjs')))
+            const samples={
+              'profiles.json':JSON.stringify([{id:'sample',kind:'codex',name:'Codex 1'},{id:'other',kind:'claude',name:'Claude 1'}]),
+              'chats/example.json':JSON.stringify({messages:[{text:'keep this fixture'}]}),
+              'sample/marker':'sample profile',
+              'other/marker':'other profile'
+            }
+            for(const [rel,value] of Object.entries(samples)){
+              const file=path.join(data,rel)
+              fs.mkdirSync(path.dirname(file),{recursive:true})
+              if(rel==='profiles.json'&&fs.existsSync(file))assert.deepEqual(JSON.parse(fs.readFileSync(file)),[])
+              fs.writeFileSync(file,value,{flag:rel==='profiles.json'?'w':'wx'})
+            }
+            // Only the feed and previous version number are simulated on this fresh runner.
+            const job={head_sha:process.env.GITHUB_SHA,head_repository:{full_name:'wakeawakee/Connector'},event:'push',head_branch:'main',conclusion:'success'}
+            const request=async url=>{
+              if(url.startsWith('https://api.github.com/'))return Response.json({workflow_runs:[job]})
+              const base='https://raw.githubusercontent.com/wakeawakee/Connector/'+job.head_sha+'/'
+              assert(url.startsWith(base))
+              const name=url.slice(base.length)
+              if(name==='package.json')return Response.json(pkg)
+              assert([...pkg.files,'package-lock.json'].includes(name))
+              return new Response(fs.readFileSync(path.join(target,name)))
+            }
+            fs.writeFileSync(pkgPath,JSON.stringify({...pkg,version:'1.8.1'}))
+            assert.equal(await update(target,request),true)
+            assert.equal(JSON.parse(fs.readFileSync(pkgPath)).version,pkg.version)
+            assert.equal(await update(target,request),false)
+            for(const [rel,value] of Object.entries(samples))assert.equal(fs.readFileSync(path.join(data,rel),'utf8'),value)
+            console.log('Upgrade preserved all fixture files and skipped same-version reinstall')
+          """],check=True,timeout=300)
