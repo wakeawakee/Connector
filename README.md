@@ -24,20 +24,20 @@ Keep the Personal terminal open. If Connector is already running, use the connec
 - **Remove customization** clears the local training inputs, search index, classifier and requirements. Start a new LLMAPI chat to exclude earlier turns.
 - Pollinations rate limits now show an explicit notice. Connector does not silently retry the request.
 
-## See Connector in 30 seconds
+## One checkout bug, two agents
 
-[![Connector walkthrough showing how Auto hands off a checkout fix from Codex to Claude in one project](docs/overview.gif)](https://myconnector.pages.dev/overview.mp4)
+[![Connector walkthrough with captions. Check usage, type a question into Codex, then switch to Claude for tests in the same chat.](docs/overview.gif)](https://cdn.jsdelivr.net/gh/wakeawakee/Connector@a3530a7739a66a7cfa7a27e6e2ff19f9ee830a00/docs/overview.mp4)
 
-**[Play the captioned video](https://myconnector.pages.dev/overview.mp4)** · [Open an issue](https://github.com/wakeawakee/Connector/issues/new) · [MIT license](LICENSE)
+**[Watch with narration · 34 seconds](https://cdn.jsdelivr.net/gh/wakeawakee/Connector@a3530a7739a66a7cfa7a27e6e2ff19f9ee830a00/docs/overview.mp4)** · [Open an issue](https://github.com/wakeawakee/Connector/issues/new) · [MIT license](LICENSE)
 
-Watch Codex add a checkout guard and Claude pick up the test when the first account hits its limit. This silent illustration uses sample data.
+Try the same workflow in a project you trust.
 
-| Time | What to try |
-| --- | --- |
-| 0–8s | Run the installation command and open the local address printed in your terminal. |
-| 8–17s | Add profiles under **Usage** and compare remaining quota and reset times. |
-| 17–26s | Select a trusted project, choose **Auto**, and ask for a fix with a test. |
-| 26–30s | Inspect the changes and run the project’s tests. |
+1. Open **Usage** and choose a profile with room to work.
+2. Ask Codex, “Why can an empty cart check out? Show the one-line fix.”
+3. Switch to Claude in the same chat and ask, “Give me two test cases for that fix.”
+4. Explore **LLMAPI** separately or open the chat’s **•••** menu to manage its local history.
+
+The walkthrough captures Connector’s interface with sample profiles and simulated quotas. It replays real answers from a sample project with shortened waits and synthetic narration. The switch is manual.
 
 **Where your accounts live.** Personal runs at [127.0.0.1:4327](http://127.0.0.1:4327) on the computer where you install it. Reopening it under the same OS user keeps Personal profiles and chats. Separate computers, OS users and owner installations have separate data. Sign in on each new installation. The hosted pairing page requires a compatible owner server and a fresh pairing key. Personal keeps remote access disabled.
 
@@ -284,6 +284,12 @@ The next agent is asked to inspect files and avoid repeating completed work. Nat
 Connector keeps the full saved chat locally and sends a bounded excerpt to each new CLI turn. Long chats are shortened automatically using the first request, selected earlier user requests and recent messages. Older details can drop out. Keep important decisions in a project file and ask the agent to read it. Provider-internal reasoning, terminal scrollback and hidden session state do not transfer.
 
 ## Where your data goes
+
+**Local history and cloud processing are separate.** Connector Personal saves workspace chats as unencrypted files under `~/.connector-personal/chats`. Anyone with access to your OS account, dashboard or backups may be able to read them.
+
+To remove a saved conversation, choose **••• → Delete chat** beside it. This removes Connector’s local history file. It cannot securely erase backups, CLI logs, project files or data retained by a provider. Check [OpenAI’s Codex policy](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) and [Anthropic’s Claude Code policy](https://code.claude.com/docs/en/data-usage) for your plan and settings.
+
+If prompts must stay on the device, use a trusted local model in **LLMAPI** with networking disabled after setup. Avoid cloud providers and external tools for that work.
 
 - **Local:** The dashboard listens on loopback. App files live in `~/.connector-personal-app`, the private runtime in `~/.connector-node-v24.24.0`, and profiles and chats in `~/.connector-personal`. On Windows, `~` means your user folder.
 - **Provider:** Prompts, selected history and relevant repository content can reach the selected provider. Auto and Team may use both providers. Keep sensitive material out of projects and prompts unless sharing it is authorized.
