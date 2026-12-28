@@ -19,6 +19,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
+      - name: Read the installer and tests from the triggering commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Prepare isolated Linux desktop keyring
         if: runner.os == 'Linux'
         shell: bash
@@ -33,16 +37,7 @@ jobs:
         run: |
           import subprocess as sp, sys, time, urllib.request, pathlib, os, base64, tempfile
           win = sys.platform == 'win32'
-          base = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/install.'
-          for attempt in range(4):
-              try:
-                  source = urllib.request.urlopen(base + ('ps1' if win else 'sh'), timeout=30).read().decode()
-                  break
-              except (urllib.error.URLError, TimeoutError):
-                  if attempt == 3:
-                      print('::error::Could not download installer from GitHub after four attempts')
-                      raise
-                  time.sleep(2 ** attempt)
+          source = pathlib.Path('install.ps1' if win else 'install.sh').read_text(encoding='utf-8')
           source = source.replace('refs/heads/main', os.environ['GITHUB_SHA']).replace('Connector-main', 'Connector-' + os.environ['GITHUB_SHA'])
           cmd = ['powershell.exe','-NoProfile','-OutputFormat','Text','-EncodedCommand',base64.b64encode(source.encode('utf-16le')).decode()] if win else ['sh','-c',source]
           home = pathlib.Path.home()
@@ -150,13 +145,7 @@ jobs:
             if(!fs.existsSync(path.join(root,'chat-vault.json')))throw Error('Missing vault')
             vault(root).unlock()
           '''], cwd=app, check=True)
-          import os, urllib.request, tempfile, shutil
-          with tempfile.TemporaryDirectory() as tmp:
-              for name in ['sessions.mjs', 'vault.mjs']:
-                  shutil.copy(pathlib.Path.home() / '.connector-personal-app' / name, tmp)
-              url = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/vault.test.mjs'
-              urllib.request.urlretrieve(url, pathlib.Path(tmp) / 'vault.test.mjs')
-              subprocess.run([node, '--test', 'vault.test.mjs'], cwd=tmp, check=True)
+          subprocess.run([node, '--test', 'vault.test.mjs'], check=True)
       - name: Check Personal upgrade with synthetic account and chat data
         shell: python
         run: |
