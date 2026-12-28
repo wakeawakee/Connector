@@ -70,6 +70,10 @@ jobs:
                 import assert from 'node:assert/strict'
                 const origin='http://127.0.0.1:4327'
                 import {createHash} from 'node:crypto'
+                import fs from 'node:fs'
+                import os from 'node:os'
+                import path from 'node:path'
+                import {randomUUID} from 'node:crypto'
                 let wav
                 for(let i=0;i<4;i++)try{
                   const sample=await fetch('https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small/resolve/808a1d9d688b060b008b4fb50817e0b1cb51e572/test_wavs/0.wav',{signal:AbortSignal.timeout(15000)})
@@ -86,6 +90,11 @@ jobs:
                   client.on('error',reject)
                   client.on('message',raw=>{
                     const data=JSON.parse(raw)
+                    if(data.vault){
+                      if(!data.setup||data.error)return reject(Error('Vault setup failed'))
+                      const code=fs.readFileSync(path.join(os.homedir(),'.connector-personal','chat-setup.txt'),'utf8').trim()
+                      return client.send(JSON.stringify({op:'unlock',code,password:randomUUID()}))
+                    }
                     if('reporting' in data){
                       assert.equal(data.reporting,false)
                       client.send(JSON.stringify({op:'speech',id:1,data:null}))
@@ -116,6 +125,18 @@ jobs:
               if proc.poll() is None:
                   if win: sp.run(['taskkill','/T','/F','/PID',str(proc.pid)])
                   else: proc.terminate()
+      - name: Verify encrypted chat migration and access
+        shell: python
+        run: |
+          import pathlib, subprocess, sys
+          node = pathlib.Path.home() / '.connector-node-v24.24.0' / ('node.exe' if sys.platform == 'win32' else 'bin/node')
+          import os, urllib.request, tempfile, shutil
+          with tempfile.TemporaryDirectory() as tmp:
+              for name in ['sessions.mjs', 'vault.mjs']:
+                  shutil.copy(pathlib.Path.home() / '.connector-personal-app' / name, tmp)
+              url = 'https://raw.githubusercontent.com/wakeawakee/Connector/' + os.environ['GITHUB_SHA'] + '/vault.test.mjs'
+              urllib.request.urlretrieve(url, pathlib.Path(tmp) / 'vault.test.mjs')
+              subprocess.run([node, '--test', 'vault.test.mjs'], cwd=tmp, check=True)
       - name: Check Personal upgrade with synthetic account and chat data
         shell: python
         run: |

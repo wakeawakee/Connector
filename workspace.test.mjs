@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {library} from './sessions.mjs'
+import {vault} from './vault.mjs'
 import vm from 'node:vm'
 test('removing one scheduled conversation preserves the other chat and project',t=>{
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'connector-chats-'))
  t.after(()=>fs.rmSync(home,{recursive:true,force:true}))
- const chats=library(home),a=chats.open(),b=chats.open()
+ const lock=vault(home)
+ lock.prepare()
+ const password='temporary testing password'
+ const chats=lock.unlock(password,fs.readFileSync(path.join(home,'chat-setup.txt'),'utf8').trim()),a=chats.open(),b=chats.open()
  const file=path.join(home,'project.txt')
  fs.writeFileSync(file,'keep')
  chats.save({...a,cwd:home,schedule:{at:Date.now()+5000}})
@@ -16,7 +19,7 @@ test('removing one scheduled conversation preserves the other chat and project',
  assert.throws(()=>chats.remove('../project'))
  chats.remove(a.id)
  assert.throws(()=>chats.open(a.id))
- assert.deepEqual(library(home).list().map(c=>c.title),['keep'])
+ assert.deepEqual(vault(home).unlock(password).list().map(c=>c.title),['keep'])
  assert.equal(fs.readFileSync(file,'utf8'),'keep')
 })
 test('local hands-free capture holds through a minute idle and a two-second pause',async()=>{

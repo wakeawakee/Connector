@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.8.2** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.9.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -18,11 +18,14 @@ connector
 
 Keep the Personal terminal open. If Connector is already running, use the connected tab. To apply an update, finish any running work, stop Personal with Ctrl+C and run `connector` again while online. [Older installations and missing shortcuts](#automatic-updates) have separate startup instructions.
 
-### New in 1.8.2
+### Protect your local chats on first launch
 
-- Set **Response requirements** in LLMAPI to control the format and style of replies.
-- **Remove customization** clears the local training inputs, search index, classifier and requirements. Start a new LLMAPI chat to exclude earlier turns.
-- Pollinations rate limits now show an explicit notice. Connector does not silently retry the request.
+1. Open the localhost link printed by your own Connector terminal. Check the port before entering anything.
+2. Open the one-time setup file in your home folder. On macOS use Finder **Shift + Command + G** and enter `~/.connector-personal/chat-setup.txt`. On Linux open `~/.connector-personal/chat-setup.txt`. On Windows use File Explorer and enter `%USERPROFILE%\.connector-personal\chat-setup.txt`. The separate Mac owner installation uses `~/.connector-local/chat-setup.txt`.
+3. Paste the code into **Protect local chats**. Create a unique passphrase of at least 16 characters and save it in your password manager. Never enter a provider password. Choose **Encrypt and open**. Keep Connector running until the workspace appears.
+4. Reopen with your passphrase. The setup file disappears after setup. Use **Lock** to close the interactive session. Finish active work first.
+
+**There is no passphrase reset.** Back up the entire encrypted chat folder together with `chat-vault.json` after migration. Never delete the vault file or downgrade to an older version that expects plaintext. If migration is interrupted, restart and use the same passphrase. After each server restart, scheduled tasks wait for the first unlock. Locking the browser leaves the server running for scheduled tasks. Stop the server to end that access.
 
 ## One checkout bug, two agents
 
@@ -285,7 +288,9 @@ Connector keeps the full saved chat locally and sends a bounded excerpt to each 
 
 ## Where your data goes
 
-**Local history and cloud processing are separate.** Connector Personal saves workspace chats as unencrypted files under `~/.connector-personal/chats`. Anyone with access to your OS account, dashboard or backups may be able to read them.
+**Local history and cloud processing are separate.** After setup Connector Personal encrypts saved workspace chats in `~/.connector-personal/chats` with AES-256-GCM and a passphrase-derived key (scrypt). Each save uses a fresh nonce. Migration checks each encrypted file before replacing the original. Until setup completes, old plaintext may remain. LLMAPI conversations are temporary.
+
+Encryption protects saved message contents, titles and schedules. It does not hide file sizes, timestamps, browser preferences, project paths stored elsewhere, provider sign-ins or old backups. Anyone with control of your OS account can still delete files, change the app or inspect an unlocked session. Use a private OS account, disk encryption and a screen lock.
 
 To remove a saved conversation, choose **••• → Delete chat** beside it. This removes Connector’s local history file. It cannot securely erase backups, CLI logs, project files or data retained by a provider. Check [OpenAI’s Codex policy](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) and [Anthropic’s Claude Code policy](https://code.claude.com/docs/en/data-usage) for your plan and settings.
 

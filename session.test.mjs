@@ -34,9 +34,10 @@ test('four pinned profiles share a conversation and project, review stays read-o
  assert.equal(os.homedir(),root)
  const profiles=['codex','codex','claude','claude'].map((kind,i)=>({name:kind+i,kind,id:String(i),prompts:0}))
  fs.writeFileSync(path.join(data,'profiles.json'),JSON.stringify(profiles))
- let bus,limited=false
+ const {vault}=await import('./vault.mjs')
+ let bus,limited=false,server
  const events=[],calls=[]
- mock.module('node:http',{exports:{default:{createServer:()=>Object.assign(new EventEmitter(),{listen(){}})}}})
+ mock.module('node:http',{exports:{default:{createServer:()=>server=Object.assign(new EventEmitter(),{listen(){}})}}})
  mock.module('ws',{exports:{WebSocketServer:class extends EventEmitter{constructor(){super();bus=this;this.clients=new Set()}}}})
  const launches=[]
  mock.module('./runtime.mjs',{exports:{executable:kind=>kind}})
@@ -59,7 +60,11 @@ test('four pinned profiles share a conversation and project, review stays read-o
  })
  await import('./server.mjs')
  const client=Object.assign(new EventEmitter(),{readyState:1,send:s=>events.push(JSON.parse(s))})
- bus.clients.add(client);bus.emit('connection',client);await tick()
+ server.emit("listening");bus.handleUpgrade=(r,s,h,done)=>done(client)
+ bus.clients.clear()
+ server.emit('upgrade',{headers:{host:'127.0.0.1:4327',origin:'http://127.0.0.1:4327'},url:'/session'},{destroy(){throw Error('rejected')}})
+ client.emit('message',JSON.stringify({op:'unlock',password:'temporary testing password',code:fs.readFileSync(path.join(data,'chat-setup.txt'),'utf8').trim()}))
+ await tick()
  function send(m){client.emit('message',JSON.stringify(m))}
  const ask=(id,verify=false)=>send({op:'build',mode:'profile:'+id,ids:id,folder,data:'test-'+id,verify})
  for(const p of profiles){ask(p.id,p.id==='3');await tick()}
@@ -114,7 +119,7 @@ test('four pinned profiles share a conversation and project, review stays read-o
  assert.equal(calls.length,count+1)
  assert.equal(calls.at(-1).cwd,folder)
  assert.match(calls.at(-1).prompt,/answer-3[\s\S]*finish once/)
- const saved=JSON.parse(fs.readFileSync(path.join(data,'chats',id+'.json')))
+ const saved=vault(data).unlock('temporary testing password').open(id)
  assert.equal(saved.scheduleStatus,'Completed')
  assert.equal(saved.schedule,undefined)
  bus.clients.add(client);bus.emit('connection',client);await tick()

@@ -7,7 +7,8 @@ import {continuation} from './recovery.mjs'
 import {reporting} from './activity.mjs'
 import {executable} from './runtime.mjs'
 import {loginTracker} from './signin.mjs'
-import {library,contextFor} from './sessions.mjs'
+import {vault} from './vault.mjs'
+import {contextFor} from './sessions.mjs'
 import {route} from './public/router.mjs'
 import {run,validateImages} from './chat.mjs'
 import {profileEnv,checkCodex,checkClaude} from './limits.mjs'
@@ -54,10 +55,12 @@ const server=http.createServer((req,res)=>{
 const ws=new WebSocketServer({noServer:true,maxPayload:1024*1024})
 server.on('upgrade',(req,s,head)=>{
  if(req.headers['cf-connecting-ip']||req.headers['x-forwarded-for']||ws.clients.size||req.headers.host!==host||req.headers.origin!=='http://'+host||req.url!=='/session')return s.destroy()
- ws.handleUpgrade(req,s,head,c=>ws.emit('connection',c))
+ ws.handleUpgrade(req,s,head,c=>lock.gate(ws,c,opened=>{chats=opened}))
 })
 const running=new Map(),logins=loginTracker()
-const chats=library(root)
+let chats
+const lock=vault(root)
+server.once('listening',lock.prepare)
 let job
 function send(c,data){if(c.readyState===1)c.send(JSON.stringify(data))}
 const candidates=()=>profiles.map(p=>({...p,quota:readings.get(p.id)}))
@@ -190,6 +193,7 @@ function saveScheduled(record){
  announce({})
 }
 async function runDue(){
+ if(!chats)return
  if(job||scheduledId||running.size||checking||queue.size) return
  const now=Date.now()
  const due=chats.list().filter(s=>s.at&&s.at<=now).sort((a,b)=>a.at-b.at)

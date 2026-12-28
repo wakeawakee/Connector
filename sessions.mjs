@@ -1,36 +1,62 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
-export function library(root){
+export function atomic(target,text,verify){
+ const tmp=target+'.'+randomUUID()+'.tmp'
+ fs.writeFileSync(tmp,text,{mode:0o600,flag:'wx',flush:true})
+ try{
+  const stored=fs.readFileSync(tmp,'utf8')
+  if(stored!==text)throw Error('Incomplete write')
+  verify?.(stored)
+  fs.renameSync(tmp,target)
+ }finally{fs.rmSync(tmp,{force:true})}
+}
+export function library(root,{seal,read,migrate}){
  const dir=path.join(root,'chats')
  fs.mkdirSync(dir,{recursive:true,mode:0o700})
- const index=new Map()
- const file=id=>path.join(dir,id+'.json')
- const summary=({id,title,cwd,mode,updated,schedule,scheduleStatus})=>({id,title,cwd,mode,updated,resumeRequest:schedule?.request,at:schedule?.at,scheduleMode:schedule?.mode,scheduleStatus})
- for(const name of fs.readdirSync(dir)){
-  if(!/^[0-9a-f-]{36}\.json$/.test(name))continue
-  const chat=JSON.parse(fs.readFileSync(path.join(dir,name)))
-  if(chat.id+'.json'===name)index.set(chat.id,summary(chat))
+ if(!fs.lstatSync(dir).isDirectory())throw Error('Unsafe chat folder')
+ const index=new Map(),legacy=[]
+ const file=id=>{
+  if(typeof id!=='string'||!/^[0-9a-f-]{36}$/.test(id))throw Error('Invalid chat')
+  return path.join(dir,id+'.json')
  }
+ const summary=({id,title,cwd,mode,updated,schedule,scheduleStatus})=>({id,title,cwd,mode,updated,resumeRequest:schedule?.request,at:schedule?.at,scheduleMode:schedule?.mode,scheduleStatus})
+ function load(id,allow=false,collect=false){
+  const target=file(id)
+  if(!fs.lstatSync(target).isFile())throw Error('Unsafe chat')
+  const data=JSON.parse(fs.readFileSync(target))
+  const chat=allow&&!data.vault?data:JSON.parse(read(id,data))
+  if(chat.id!==id||!Array.isArray(chat.messages))throw Error('Invalid chat')
+  if(chat===data&&collect)legacy.push(id)
+  return chat
+ }
+ function write(chat){
+  const text=JSON.stringify(chat)
+  atomic(file(chat.id),JSON.stringify(seal(chat.id,text)),stored=>{
+   if(read(chat.id,JSON.parse(stored))!==text)throw Error('Chat verification failed')
+  })
+  index.set(chat.id,summary(chat))
+ }
+ for(const name of fs.readdirSync(dir)){
+  if(/^[0-9a-f-]{36}\.json\.tmp$/.test(name))throw Error('Recover interrupted legacy save before migration')
+  if(!/^[0-9a-f-]{36}\.json$/.test(name))continue
+  const id=name.slice(0,-5)
+  index.set(id,summary(load(id,migrate,true)))
+ }
+ for(const id of legacy){
+  const record=load(id,true)
+  write(record)
+ }
+ function check(id){if(!index.has(id))throw Error('Conversation unavailable.')}
  return {
   list:()=>[...index.values()].sort((a,b)=>b.updated-a.updated),
   open(id){
    if(!id)return {id:randomUUID(),messages:[]}
-   if(!index.has(id))throw Error('Conversation unavailable.')
-   return JSON.parse(fs.readFileSync(file(id)))
+   check(id)
+   return load(id)
   },
-  remove(id){
-   if(typeof id!=='string'||!index.has(id))throw Error('Conversation unavailable.')
-   fs.unlinkSync(file(id))
-   index.delete(id)
-  },
-  save(chat){
-   chat.updated=Date.now()
-   const target=file(chat.id)
-   fs.writeFileSync(target+'.tmp',JSON.stringify(chat),{mode:0o600})
-   fs.renameSync(target+'.tmp',target)
-   index.set(chat.id,summary(chat))
-  }
+  remove(id){check(id);fs.unlinkSync(file(id));index.delete(id)},
+  save(chat){chat.updated=Date.now();write(chat)}
  }
 }
 // Compact only the provider input. Keep complete messages in local history.
