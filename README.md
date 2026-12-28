@@ -1,6 +1,6 @@
 # Connector Personal
 
-**v1.9.0** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
+**v1.9.1** · [![Desktop install](https://github.com/wakeawakee/Connector/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/wakeawakee/Connector/actions/workflows/install.yml)
 
 **One local workspace for Codex and Claude Code.** Start with a question about your repository, ask another account to continue the work, and keep the conversation in one place.
 
@@ -18,14 +18,19 @@ connector
 
 Keep the Personal terminal open. If Connector is already running, use the connected tab. To apply an update, finish any running work, stop Personal with Ctrl+C and run `connector` again while online. [Older installations and missing shortcuts](#automatic-updates) have separate startup instructions.
 
-### Protect your local chats on first launch
+### Automatic local chat encryption
 
-1. Open the localhost link printed by your own Connector terminal. Check the port before entering anything.
-2. Open the one-time setup file in your home folder. On macOS use Finder **Shift + Command + G** and enter `~/.connector-personal/chat-setup.txt`. On Linux open `~/.connector-personal/chat-setup.txt`. On Windows use File Explorer and enter `%USERPROFILE%\.connector-personal\chat-setup.txt`. The separate Mac owner installation uses `~/.connector-local/chat-setup.txt`.
-3. Paste the code into **Protect local chats**. Create a unique passphrase of at least 16 characters and save it in your password manager. Never enter a provider password. Choose **Encrypt and open**. Keep Connector running until the workspace appears.
-4. Reopen with your passphrase. The setup file disappears after setup. Use **Lock** to close the interactive session. Finish active work first.
+Run `connector` and open the **private link** it prints. The link authorizes this browser tab and changes when the server restarts. Never share it or post screenshots of it. The address bar hides the private part after opening. Use **Lock** to close the interactive session. Stop the server to invalidate its link.
 
-**There is no passphrase reset.** Back up the entire encrypted chat folder together with `chat-vault.json` after migration. Never delete the vault file or downgrade to an older version that expects plaintext. If migration is interrupted, restart and use the same passphrase. After each server restart, scheduled tasks wait for the first unlock. Locking the browser leaves the server running for scheduled tasks. Stop the server to end that access.
+Connector encrypts saved workspace chats automatically on the first authorized open. Provider accounts stay in place. No new Connector password is required. If you already set a passphrase in 1.9.0, enter it once to move protection to your operating system.
+
+| System | Where the chat key lives |
+| --- | --- |
+| macOS | Keychain |
+| Windows | Credential Manager |
+| Linux | An unlocked, persistent Secret Service keyring, such as GNOME Keyring |
+
+Your system may ask to unlock or approve its key store. Without a working store, Connector stops before migration. Keep the key store and `chat-vault.json` with your backups. Losing either can make your history unreadable. Copying chat files alone to another device will not restore them. After restarting, open the private link once to resume scheduled work. Locking the browser leaves scheduled tasks running.
 
 ## One checkout bug, two agents
 
@@ -81,12 +86,12 @@ These commands execute code from this repository. Review the [shell installer](i
 **New installations** — Wait for this message.
 
 ```text
-Connector is ready. Open your local dashboard.
-http://127.0.0.1:4327
+Connector is ready. Open your private dashboard link. Do not share it.
+http://127.0.0.1:4327/#<private-link-code>
 Keep this terminal open. Press Ctrl+C to stop.
 ```
 
-Click **[http://127.0.0.1:4327](http://127.0.0.1:4327)** on the same computer. Some terminals require Ctrl+click or ⌘+click. You can also paste the URL into a browser. Use one dashboard tab.
+Click the full link from your terminal on the same computer. Some terminals require Ctrl+click or ⌘+click. You can also paste the URL into a browser. Use one dashboard tab.
 
 ### After a shutdown
 
@@ -288,7 +293,7 @@ Connector keeps the full saved chat locally and sends a bounded excerpt to each 
 
 ## Where your data goes
 
-**Local history and cloud processing are separate.** After setup Connector Personal encrypts saved workspace chats in `~/.connector-personal/chats` with AES-256-GCM and a passphrase-derived key (scrypt). Each save uses a fresh nonce. Migration checks each encrypted file before replacing the original. Until setup completes, old plaintext may remain. LLMAPI conversations are temporary.
+**Local history and cloud processing are separate.** After the first authorized open, Connector Personal encrypts saved workspace chats in `~/.connector-personal/chats` with AES-256-GCM and a key held by your operating system. Each save uses a fresh nonce. Migration checks each encrypted file before replacing the original. Until setup completes, old plaintext may remain. LLMAPI conversations are temporary.
 
 Encryption protects saved message contents, titles and schedules. It does not hide file sizes, timestamps, browser preferences, project paths stored elsewhere, provider sign-ins or old backups. Anyone with control of your OS account can still delete files, change the app or inspect an unlocked session. Use a private OS account, disk encryption and a screen lock.
 

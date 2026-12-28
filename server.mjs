@@ -7,7 +7,7 @@ import {continuation} from './recovery.mjs'
 import {reporting} from './activity.mjs'
 import {executable} from './runtime.mjs'
 import {loginTracker} from './signin.mjs'
-import {vault} from './vault.mjs'
+import {vault,launchLink} from './vault.mjs'
 import {contextFor} from './sessions.mjs'
 import {route} from './public/router.mjs'
 import {run,validateImages} from './chat.mjs'
@@ -405,8 +405,8 @@ ws.on('connection',c=>{
  c.on('close',()=>{if(view?.client===c)view=null;if(!scheduledId)job?.abort();for(const t of running.values())t.kill()})
 })
 server.listen(Number(host.split(':')[1]),'127.0.0.1',()=>{
- const url='http://'+host
+ const url=launchLink(root,'http://'+host)
  const link=process.stdout.isTTY && process.env.TERM!=='dumb'
   ? '\x1b]8;;'+url+'\x1b\\'+url+'\x1b]8;;\x1b\\' : url
- console.log('Connector Personal v'+JSON.parse(fs.readFileSync(path.join(base,'package.json'),'utf8')).version+'\nConnector is ready. Open your local dashboard.\n'+link+'\nKeep this terminal open. Press Ctrl+C to stop.')
+ console.log('Connector Personal v'+JSON.parse(fs.readFileSync(path.join(base,'package.json'),'utf8')).version+'\nConnector is ready. Open your private dashboard link. Do not share it.\n'+link+'\nKeep this terminal open. Press Ctrl+C to stop.')
 })

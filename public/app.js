@@ -70,41 +70,34 @@ const post=(op,extra={})=>socket.send(JSON.stringify({op,id,...extra}))
 function notice(s){$('notice').hidden=false;$('notice').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('notice').hidden=true,8000)}
 $('reportActivity').onchange=e=>post('reporting',{data:e.target.checked})
 const vaultPanel=document.createElement('dialog')
-vaultPanel.id='chatLock'
-vaultPanel.innerHTML=`<form autocomplete="off" style="max-width:400px;display:grid;gap:14px">
- <strong>⌘　Connector</strong><h2>Unlock local chats</h2>
- <div id="firstLock"><p>Open <b>chat-setup.txt</b> in your private .connector-personal folder. Paste the one-time code here. Never share it.</p>
- <input type="password" aria-label="Setup code" placeholder="Setup code" autocomplete="off"></div>
- <input type="password" aria-label="Chat passphrase" placeholder="Chat passphrase · 16+ characters" required minlength="16" maxlength="512" autocomplete="current-password">
- <input type="password" aria-label="Confirm passphrase" placeholder="Confirm passphrase" autocomplete="new-password">
- <small id="vaultHelp"></small><span role="alert"></span><button class="primary">Unlock</button></form>`
+vaultPanel.innerHTML=`<form autocomplete="off" style="max-width:390px;display:grid;gap:16px">
+ <strong>⌘　Connector</strong><h2>Private workspace</h2>
+ <p role="alert"></p><input type="password" aria-label="Previous passphrase" autocomplete="off" hidden>
+ <button class="primary" hidden>Move protection to this device</button></form>`
 document.body.append(vaultPanel)
-const [setupCode,pass,repeat]=vaultPanel.querySelectorAll('input')
-const unlockButton=vaultPanel.querySelector('button'),warning=vaultPanel.querySelector('[role=alert]')
+const previousPass=vaultPanel.querySelector('input')
+const privateLink=/^#[a-f0-9]{64}$/.test(location.hash)?location.hash.slice(1):''
+if(privateLink)history.replaceState(null,'',location.pathname)
+const launchToken=privateLink||sessionStorage.getItem('connectorLaunch')
 vaultPanel.oncancel=e=>e.preventDefault()
 vaultPanel.querySelector('form').onsubmit=e=>{
  e.preventDefault()
- if(!repeat.hidden&&repeat.value!==pass.value){warning.textContent='Passphrases must match.';return}
- unlockButton.disabled=true
- warning.textContent='Opening local history…'
- socket.send(JSON.stringify({op:'unlock',password:pass.value,code:setupCode.value.trim()}))
- pass.value=repeat.value=setupCode.value=''
+ socket.send(JSON.stringify({op:'unlock',token:launchToken,password:previousPass.value}))
+ previousPass.value=''
 }
 function challenge(m){
+ if(!m.convert&&!m.error&&launchToken){
+  socket.send(JSON.stringify({op:'unlock',token:launchToken}))
+  return
+ }
  if(!vaultPanel.open)vaultPanel.showModal()
- $('firstLock').hidden=repeat.hidden=!m.setup
- setupCode.required=repeat.required=m.setup
- pass.autocomplete=m.setup?'new-password':'current-password'
- vaultPanel.querySelector('h2').textContent=m.setup?'Protect local chats':'Unlock local chats'
- $('vaultHelp').textContent=m.setup?'Choose a unique passphrase and save it in a password manager. Existing chats will be encrypted. Lost passphrases cannot be recovered.':'Use your Connector chat passphrase, never your provider password.'
- unlockButton.textContent=m.setup?'Encrypt and open':'Unlock'
- unlockButton.disabled=false
- warning.textContent=m.error||''
- if(m.setup)setupCode.focus()
- else pass.focus()
+ previousPass.hidden=vaultPanel.querySelector('button').hidden=!m.convert
+ vaultPanel.querySelector('p').textContent=m.error||(m.convert?
+  'Enter your old Connector 1.9.0 passphrase once to transfer protection to the system key store.':
+  'Run connector and open the private link printed in your terminal. Keep it to yourself.')
 }
 socket.onopen=()=>$('status').textContent='●  Local server online'
-socket.addEventListener('close',()=>{if(vaultPanel.open){warning.textContent='Disconnected. Close other tabs and reload.';unlockButton.disabled=true}})
+socket.addEventListener('close',()=>{if(vaultPanel.open){vaultPanel.querySelector('p').textContent='Disconnected. Close other tabs and reload.'}})
 socket.onclose=()=>{llmReceive?.({error:"Disconnected",done:true});voice.reset();$('reportActivity').disabled=true;$('build').disabled=true;$('status').textContent='Disconnected';notice('Close other Connector tabs, check the server and reload.');clearTimeout(timer)}
 function select(next,create=false){
  drafts.set(id,$('prompt').value);id=next;adding=create
@@ -207,11 +200,12 @@ socket.onmessage=e=>{
  const m=JSON.parse(e.data)
  if(m.vault)return challenge(m)
  if(m.unlocked){
+  sessionStorage.setItem('connectorLaunch',launchToken)
   vaultPanel.close()
   const lock=document.createElement('button')
   lock.textContent='Lock'
-  lock.title='Close this workspace and require the passphrase again'
-  lock.onclick=()=>{if(confirm('Lock this tab? Active interactive jobs and terminals will stop.'))location.reload()}
+  lock.title='Close this workspace and require the private link again'
+  lock.onclick=()=>{if(confirm('Lock this tab? Active interactive jobs and terminals will stop.')){sessionStorage.removeItem('connectorLaunch');location.reload()}}
   $('theme').before(lock)
   return
  }

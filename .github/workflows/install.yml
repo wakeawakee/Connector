@@ -19,6 +19,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
+      - name: Prepare isolated Linux desktop keyring
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y gnome-keyring dbus-x11
+          eval "$(dbus-launch --sh-syntax)"
+          echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
+          openssl rand -hex 32 | gnome-keyring-daemon --unlock --components=secrets
       - name: Install in a clean runner and check the local dashboard
         shell: python
         run: |
@@ -73,7 +82,6 @@ jobs:
                 import fs from 'node:fs'
                 import os from 'node:os'
                 import path from 'node:path'
-                import {randomUUID} from 'node:crypto'
                 let wav
                 for(let i=0;i<4;i++)try{
                   const sample=await fetch('https://huggingface.co/csukuangfj/sherpa-onnx-nemo-ctc-en-conformer-small/resolve/808a1d9d688b060b008b4fb50817e0b1cb51e572/test_wavs/0.wav',{signal:AbortSignal.timeout(15000)})
@@ -91,9 +99,9 @@ jobs:
                   client.on('message',raw=>{
                     const data=JSON.parse(raw)
                     if(data.vault){
-                      if(!data.setup||data.error)return reject(Error('Vault setup failed'))
-                      const code=fs.readFileSync(path.join(os.homedir(),'.connector-personal','chat-setup.txt'),'utf8').trim()
-                      return client.send(JSON.stringify({op:'unlock',code,password:randomUUID()}))
+                      if(data.error)return reject(Error('Vault setup failed'))
+                      const token=fs.readFileSync(path.join(os.homedir(),'.connector-personal','launch-token'),'utf8').trim()
+                      return client.send(JSON.stringify({op:'unlock',token}))
                     }
                     if('reporting' in data){
                       assert.equal(data.reporting,false)
@@ -119,6 +127,8 @@ jobs:
           except Exception as exc:
               log.seek(0)
               tail = log.read().decode(errors="replace")[-3000:]
+              import re
+              tail = re.sub(r'#[a-f0-9]{64}', '#REDACTED', tail)
               print("::error::" + (str(exc)[:160]+" "+tail).replace("%","%25").replace("\r","").replace("\n","%0A"))
               raise
           finally:
@@ -130,6 +140,16 @@ jobs:
         run: |
           import pathlib, subprocess, sys
           node = pathlib.Path.home() / '.connector-node-v24.24.0' / ('node.exe' if sys.platform == 'win32' else 'bin/node')
+          app = pathlib.Path.home() / '.connector-personal-app'
+          subprocess.run([node, '--input-type=module', '-e', '''
+            import {vault} from './vault.mjs'
+            import os from 'node:os'
+            import path from 'node:path'
+            import fs from 'node:fs'
+            const root=path.join(os.homedir(),'.connector-personal')
+            if(!fs.existsSync(path.join(root,'chat-vault.json')))throw Error('Missing vault')
+            vault(root).unlock()
+          '''], cwd=app, check=True)
           import os, urllib.request, tempfile, shutil
           with tempfile.TemporaryDirectory() as tmp:
               for name in ['sessions.mjs', 'vault.mjs']:

@@ -29,7 +29,12 @@ if [ "$(uname -s)" = Darwin ] && [ -f "$registration" ] && [ "${CONNECTOR_PERSON
     curl -q --noproxy '*' --max-time 2 -fs "$url/" | cmp -s - "$location/public/index.html"
   }
   show_owner() {
-    echo "Existing Connector workspace"
+    if [ -f "$owner/launch-token" ]; then
+      IFS= read -r token < "$owner/launch-token" || fail_owner "Restart Connector."
+      case "$token" in *[!0-9a-f]*|'') fail_owner "Invalid local link.";; esac
+      url="$url/#$token"
+    fi
+    echo "Existing Connector workspace. Keep this link private."
     echo "$url"
     if lsof -nP -iTCP:4317 -sTCP:ESTABLISHED >/dev/null 2>&1; then
       echo "Use the dashboard tab that is already connected."

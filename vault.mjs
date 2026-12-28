@@ -3,23 +3,46 @@ import path from 'node:path'
 import {randomBytes,scryptSync,createCipheriv,createDecipheriv} from 'node:crypto'
 import {library,atomic} from './sessions.mjs'
 
-export function vault(root){
+import {createRequire} from 'node:module'
+
+function systemEntry(id){
+ const {Entry}=createRequire(import.meta.url)('@napi-rs/keyring')
+ return new Entry('Connector.ChatVault',id,{linux:{store:'secret-service'}})
+}
+
+export function launchLink(root,url){
+ const token=fs.readFileSync(path.join(root,'launch-token'),'utf8').trim()
+ if(!/^[a-f0-9]{64}$/.test(token))throw Error('Restart Connector to refresh the private link.')
+ return url+'/#'+token
+}
+
+export function vault(root,entry=systemEntry){
  const header=path.join(root,'chat-vault.json')
- const setup=path.join(root,'chat-setup.txt')
- let chats,code,next=0
+ let chats,token,next=0
  function prepare(){
-  if(fs.existsSync(header))return
-  code=randomBytes(16).toString('hex')
-  atomic(setup,code+'\n')
-  console.log('Open this private file for your one-time Connector setup code: '+setup)
+  token=randomBytes(32).toString('hex')
+  atomic(path.join(root,'launch-token'),token+'\n')
  }
- function unlock(password,entry){
+ function legacy(){
+  return fs.existsSync(header)&&JSON.parse(fs.readFileSync(header)).version===1
+ }
+ function unlock(password){
+  if(chats)return chats
   const fresh=!fs.existsSync(header)
-  if(fresh&&(!code||entry!==code))throw Error('Setup code required')
-  if(typeof password!=='string'||password.length<16||password.length>512)throw Error('Invalid passphrase length')
-  const info=fresh?{version:1,salt:randomBytes(32).toString('hex'),migrating:true}:JSON.parse(fs.readFileSync(header))
-  if(info.version!==1||!/^[a-f0-9]{64}$/.test(info.salt))throw Error('Invalid vault')
-  const key=scryptSync(password,Buffer.from(info.salt,'hex'),32,{N:131072,r:8,p:1,maxmem:192*1024*1024})
+  const info=fresh?{version:2,salt:randomBytes(32).toString('hex'),migrating:true}:JSON.parse(fs.readFileSync(header))
+  if(![1,2].includes(info.version)||!/^[a-f0-9]{64}$/.test(info.salt))throw Error('Invalid vault')
+  const old=info.version===1
+  const store=entry(info.salt)
+  let key
+  if(old){
+   if(typeof password!=='string'||password.length<16||password.length>512)throw Error('Legacy passphrase required')
+   key=scryptSync(password,Buffer.from(info.salt,'hex'),32,{N:131072,r:8,p:1,maxmem:192*1024*1024})
+  }else if(fresh)key=randomBytes(32)
+  else{
+   const saved=store.getPassword()
+   if(typeof saved!=='string'||!/^[a-f0-9]{64}$/.test(saved))throw Error('Key unavailable')
+   key=Buffer.from(saved,'hex')
+  }
   function seal(id,text){
    const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv)
    cipher.setAAD(Buffer.from('Connector/v1/'+id))
@@ -43,11 +66,15 @@ export function vault(root){
      if(!fs.lstatSync(file).isFile()||JSON.parse(fs.readFileSync(file)).vault)throw Error('Restore the vault header')
     }
    }
-   atomic(header,JSON.stringify(info))
   }
   if(read('check',info.check)!=='Connector')throw Error('Locked')
-  if(code){fs.rmSync(setup,{force:true});code=null}
-  if(chats)return chats
+  if(fresh||old){
+   store.setPassword(key.toString('hex'))
+   if(entry(info.salt).getPassword()!==key.toString('hex'))throw Error('Key storage verification failed')
+   info.version=2
+   atomic(header,JSON.stringify(info))
+   fs.rmSync(path.join(root,'chat-setup.txt'),{force:true})
+  }
   const opened=library(root,{seal,read,migrate:info.migrating===true})
   if(info.migrating){
    info.migrating=false
@@ -60,7 +87,7 @@ export function vault(root){
   ws.clients.delete(c)
   const timer=setTimeout(()=>c.terminate(),600000)
   c.once('close',()=>clearTimeout(timer))
-  const send=error=>c.send(JSON.stringify({vault:true,setup:!fs.existsSync(header),error}))
+  const send=(error,convert=false)=>c.send(JSON.stringify({vault:true,error,convert}))
   send()
   function attempt(raw){
    if(raw.length>4096||ws.clients.size)return c.close()
@@ -68,10 +95,12 @@ export function vault(root){
    try{
     const m=JSON.parse(raw)
     if(m.op!=='unlock')return c.close()
-    ready(unlock(m.password,m.code))
+    if(!token||m.token!==token)return send('Run connector and open the private link in your terminal.')
+    if(!chats&&legacy()&&!m.password)return send(null,true)
+    ready(unlock(m.password))
    }catch{
     next=Date.now()+1500
-    return send('Could not unlock. Check your details and vault files. Existing data has not been reset.')
+    return send('Could not open chats. Check your system key store or previous passphrase and restart Connector. Keep your vault files intact.')
    }
    clearTimeout(timer)
    c.off('message',attempt)

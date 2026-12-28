@@ -1,3 +1,4 @@
+import {launchLink} from './vault.mjs'
 // Launch only on the account holder's own trusted computer.
 import os from 'node:os'
 import path from 'node:path'
@@ -15,7 +16,7 @@ export function personalSettings(home){
 }
 if(process.argv[1]&&fs.realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
  const running=await fetch('http://127.0.0.1:4327/',{redirect:'error',signal:AbortSignal.timeout(1200)}).then(async r=>r.ok&&(await r.text())===fs.readFileSync(new URL('./public/index.html',import.meta.url),'utf8')).catch(()=>false)
- if(running){console.log('Connector is running. Use one tab at http://127.0.0.1:4327/');process.exit(0)}
+ if(running){console.log('Connector is running. Keep this link private. '+launchLink(personalSettings(os.homedir()).CONNECTOR_HOME,'http://127.0.0.1:4327'));process.exit(0)}
  await (await import('./update.mjs')).onLaunch()
  if(path.dirname(fileURLToPath(import.meta.url))===path.join(os.homedir(),'.connector-personal-app'))(await import('./launcher.mjs')).registerCommand()
  Object.assign(process.env,personalSettings(os.homedir()))
